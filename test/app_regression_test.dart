@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:manigest/data/app_database.dart';
 import 'package:manigest/main.dart';
+import 'package:manigest/models/appointment_status.dart';
+
+import 'support/test_database.dart';
 
 void main() {
   final db = AppDatabase.instance;
   late String databasePath;
 
   setUpAll(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    await useTemporaryDatabaseDirectory();
     await initializeDateFormatting('es');
-    databasePath = p.join(await getDatabasesPath(), 'manigest.db');
+    databasePath = await db.databaseFilePath();
   });
 
   setUp(() async {
@@ -39,9 +40,9 @@ void main() {
     );
 
     final client = await db.getClient(clientId);
-    expect(client?['nombre'], 'Ana Pérez');
-    expect(client?['telefono'], '+5355512345');
-    expect(client?['notificar_whatsapp'], 1);
+    expect(client?.name, 'Ana Pérez');
+    expect(client?.phone, '+5355512345');
+    expect(client?.notifyWhatsapp, isTrue);
 
     await db.hideClient(clientId);
     await db.finalizeClientDelete(clientId);
@@ -55,8 +56,8 @@ void main() {
 
     await db.setServiceActive(serviceId, false);
     expect(await db.getServices(activeOnly: true), isEmpty);
-    expect((await db.getService(serviceId))?['activo'], 0);
-    expect((await db.getServices()).single['nombre'], 'Manicura clásica');
+    expect((await db.getService(serviceId))?.active, isFalse);
+    expect((await db.getServices()).single.name, 'Manicura clásica');
   });
 
   test('citas: conserva snapshots de servicios y clientas con historial', () async {
@@ -70,26 +71,26 @@ void main() {
       nota: 'Prueba de regresión',
     );
 
-    expect((await db.getAppointment(appointmentId))?['estado'], 'Programada');
+    expect((await db.getAppointment(appointmentId))?.status, AppointmentStatus.programada);
     var snapshots = await db.getAppointmentServices(appointmentId);
-    expect(snapshots.single['nombre_snapshot'], 'Gel');
-    expect((snapshots.single['precio_snapshot'] as num).toDouble(), 20);
+    expect(snapshots.single.name, 'Gel');
+    expect(snapshots.single.price, 20);
 
     await db.saveService(id: serviceId, nombre: 'Gel premium', precio: 30);
     snapshots = await db.getAppointmentServices(appointmentId);
-    expect(snapshots.single['nombre_snapshot'], 'Gel');
-    expect((snapshots.single['precio_snapshot'] as num).toDouble(), 20);
+    expect(snapshots.single.name, 'Gel');
+    expect(snapshots.single.price, 20);
 
     await db.hideClient(clientId);
     await db.finalizeClientDelete(clientId);
     final preservedClient = await db.getClient(clientId);
     expect(preservedClient, isNotNull);
-    expect(preservedClient?['activa'], 0);
+    expect(preservedClient?.active, isFalse);
 
     await db.close();
     final restoredAppointment = await db.getAppointment(appointmentId);
     expect(restoredAppointment, isNotNull);
-    expect((await db.getAppointmentServices(appointmentId)).single['nombre_snapshot'], 'Gel');
+    expect((await db.getAppointmentServices(appointmentId)).single.name, 'Gel');
   });
 
   test('persistencia: ajustes y registros sobreviven al cierre de la base', () async {
@@ -99,7 +100,7 @@ void main() {
     await db.close();
 
     expect((await db.getSettings())['nombre_negocio'], 'Estudio de uñas');
-    expect((await db.getClient(clientId))?['nombre'], 'María');
+    expect((await db.getClient(clientId))?.name, 'María');
   });
 
   testWidgets('Inicio muestra citas compactas, cuatro accesos y no muestra los bloques eliminados', (tester) async {

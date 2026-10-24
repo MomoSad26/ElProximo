@@ -1,31 +1,27 @@
 import 'package:flutter/material.dart';
 
-/// Small, self-contained presentation widget for an record state.
-class StatusChip extends StatelessWidget {
-  const StatusChip({
-    super.key,
-    required this.status,
-    required this.accentColor,
-  });
+import '../../models/appointment_status.dart';
 
-  final String status;
-  final Color accentColor;
+/// Etiqueta pequeña de estado (de una cita o de una clienta).
+class StatusChip extends StatelessWidget {
+  const StatusChip({super.key, required this.label, required this.color});
+
+  factory StatusChip.appointment(AppointmentStatus status, {required Color accentColor}) => StatusChip(
+        label: status == AppointmentStatus.pendienteDeCerrar ? 'Pendiente' : status.label,
+        color: switch (status) {
+          AppointmentStatus.terminada => Colors.green.shade300,
+          AppointmentStatus.cancelada => Colors.red.shade300,
+          AppointmentStatus.noAsistio => Colors.deepOrange.shade200,
+          AppointmentStatus.pendienteDeCerrar => Colors.amber.shade300,
+          AppointmentStatus.programada => accentColor,
+        },
+      );
+
+  final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final display = switch (status) {
-      'Pendiente_de_cerrar' => 'Pendiente',
-      'No_asistio' => 'No asistió',
-      _ => status,
-    };
-    final color = switch (status) {
-      'Terminada' => Colors.green.shade300,
-      'Cancelada' => Colors.red.shade300,
-      'No_asistio' => Colors.deepOrange.shade200,
-      'Pendiente_de_cerrar' => Colors.amber.shade300,
-      _ => accentColor,
-    };
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
@@ -33,7 +29,7 @@ class StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        display,
+        label,
         style: TextStyle(
           fontSize: 10,
           color: color,

@@ -1,116 +1,89 @@
 # NailStudio — Gestión de negocio de uñas
 
-NailStudio: aplicación Flutter móvil, offline-first y en español para gestionar clientas, citas, servicios, agenda y mensajes preelaborados de WhatsApp. La versión 1.3.4 incorpora hora por listas simples (hora, minutos y AM/PM), fecha sobre la hora en Citas e ingresos por citas terminadas según su fecha de cierre.
+Aplicación Android hecha con Flutter, en español y sin conexión, para gestionar clientas, citas, servicios, agenda, ingresos y mensajes de WhatsApp preparados. Todos los datos se guardan en el teléfono (SQLite).
 
-## Identidad visual
+Descarga directa del último APK: https://github.com/MomoSad26/Nails/releases/latest/download/NailStudio.apk
 
-- Nombre visible en Android: **NailStudio**.
-- Icono de la aplicación: diseño turquesa y dorado sobre fondo violeta, a sangre y sin márgenes blancos.
+## Qué incluye
 
-## Lo principal que incluye
+- Pantalla raíz con seis monedas: Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes. Las ventanas se apilan y **Volver** coincide con el botón Atrás de Android.
+- **Inicio**: citas de hoy, accesos rápidos, resumen semanal e ingresos (Hoy / Semanal / Mensual) de las citas terminadas según su fecha de cierre.
+- **Citas**: Programadas, Pendientes por cerrar e Historial paginado. Las citas vencidas pasan solas a Pendiente de cerrar. Al guardar una cita a menos de una hora de otra, la app avisa.
+- **Agenda** mensual con el número de citas por día.
+- **Clientes**: ficha editable, código de país (+53 por defecto) y últimas diez citas. Una clienta con historial se **archiva** en lugar de borrarse.
+- **Catálogo**: el precio de cada servicio queda guardado en la cita (snapshot); el total de la cita es editable.
+- **WhatsApp**: mensajes preparados y editables. La app solo abre WhatsApp; el envío lo hace la dueña.
+- **Recordatorios**: notificación en el teléfono antes de cada cita (Ajustes → Recordatorios).
+- **Copia de seguridad**: Ajustes → *Guardar copia* / *Restaurar copia*.
+- Eliminaciones y cambios de estado con confirmación y **Deshacer durante cinco segundos**.
 
-- Pantalla raíz con seis monedas circulares para Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes; sin barra lateral fija.
-- Ventanas apiladas y animadas, con **Volver** sincronizado con el retroceso del sistema; las ventanas anteriores conservan su estado.
-- Tema azul marino con textos claros y controles de alto contraste.
-- SQLite local con persistencia de clientas, citas, servicios y configuración.
-- Citas programadas, pendientes de cerrar e historial; revisión automática de citas vencidas al abrir la app y cada 30 segundos en primer plano.
-- Selector de hora por tres partes de texto tocables (hora, minutos y AM/PM), sin reloj visual; fechas d/m/aa encima de la hora en Citas e ingresos calculados por fecha de cierre de citas terminadas.
-- Agenda mensual con conteos por día, desplazamiento entre meses y acceso al detalle del día.
-- Ficha editable de clienta, selector de código de país editable con **+53** por defecto y últimas diez citas.
-- Eliminaciones confirmadas y posibilidad de **Deshacer durante cinco segundos**; los servicios se eliminan lógicamente.
-- Precio por servicio guardado como snapshot en cada cita y total de cita editable.
-- Mensajes de WhatsApp preelaborados, editables y enviados manualmente desde WhatsApp; sin envío automático.
-- Ajustes para el nombre del negocio, nombre de la dueña, color de acento y símbolo de moneda.
-- GitHub Actions con un único job por actualización: analiza, ejecuta las pruebas, compila un único APK firmado y publica el artefacto y el enlace de descarga en Releases.
+> ⚠️ Los datos solo existen en el teléfono. Si se desinstala la app, se pierde el teléfono o una actualización obliga a desinstalar (ver *Firma del APK*), se pierden. Guarda copias con regularidad fuera del teléfono.
 
-## Requisitos
+## Requisitos para desarrollar
 
-- Flutter estable 3.47.7 o compatible, con Dart 3.12 o superior.
-- Android Studio/Android SDK para compilar Android. Xcode es necesario para compilar iOS en macOS.
-- Git para trabajar con el repositorio.
+- Flutter **3.47.8** (la misma versión que usa CI), con Dart 3.13.
+- Android SDK (Android Studio) para compilar o ejecutar en un dispositivo.
 
-Las dependencias de persistencia, fechas y apertura de WhatsApp están declaradas en `pubspec.yaml`; la configuración se almacena en SQLite junto con los datos locales.
+## Desarrollo local
 
-## Primer uso local
+```bash
+flutter pub get
+flutter analyze   # debe terminar sin avisos: CI falla con cualquiera
+flutter test
+flutter run
+```
 
-1. Descomprime el proyecto o clónalo desde GitHub.
-2. Abre una terminal en la carpeta raíz `manigest-app`.
-3. Si aún no existen las carpetas de plataforma, genera el esqueleto nativo una sola vez:
+Las pruebas usan SQLite de escritorio (`sqflite_common_ffi`) y no necesitan dispositivo.
 
-   ```bash
-   flutter create --platforms=android,ios --project-name=manigest .
-   ```
+Para un APK de prueba: `flutter build apk --debug` (queda en `build/app/outputs/flutter-apk/`).
 
-4. Descarga dependencias y ejecuta la app:
+## Estructura
 
-   ```bash
-   flutter pub get
-   flutter run
-   ```
+```text
+.github/workflows/flutter.yml   Análisis, pruebas, APK firmado y Release
+android/                        Proyecto Android (applicationId com.example.manigest)
+assets/icon/                    Icono de la app
+docs/                           Especificación, enmiendas, decisiones técnicas y pruebas manuales
+lib/
+├── main.dart                   Tema y arranque
+├── app_version.dart            Versión visible (debe coincidir con pubspec.yaml)
+├── core/                       Colores y widgets compartidos (DataLoader, cabeceras, chips…)
+├── data/app_database.dart      Esquema, migraciones, consultas y copia de seguridad
+├── models/                     Client, Service, Appointment, AppointmentStatus
+├── services/                   WhatsApp y recordatorios
+├── utils/                      Fechas, periodos de ingresos y normalización de texto
+└── features/
+    ├── dashboard/              Shell: pila de ventanas, Deshacer y acciones compartidas
+    ├── home/  agenda/  appointments/  clients/  catalog/  settings/  messages/
+test/                           Pruebas de base de datos, interfaz y utilidades
+```
 
-5. Para compilar un APK de depuración manualmente:
+Las decisiones de diseño y sus límites están en [`docs/DECISIONES_TECNICAS.md`](docs/DECISIONES_TECNICAS.md).
 
-   ```bash
-   flutter build apk --debug
-   ```
+## Publicar una versión
 
-El APK se genera en `build/app/outputs/flutter-apk/app-debug.apk`.
+1. Sube `version:` en `pubspec.yaml` **y** `appVersion` en `lib/app_version.dart` (un test falla si no coinciden).
+2. Añade la entrada en `CHANGELOG.md`.
+3. Haz merge a `main`. El workflow **Compilar APK Android** analiza, prueba, compila un APK firmado y publica la Release `v<versión>-<número de ejecución>` con `NailStudio.apk`.
 
-## Usarlo en GitHub
-
-1. Crea un repositorio vacío en GitHub.
-2. Sube el contenido de esta carpeta manteniendo la estructura de carpetas, incluidos `.github/workflows/` y `docs/`.
-3. En la pestaña **Actions**, abre la única ejecución `Compilar APK Android`. Se ejecuta una vez por commit de código en `main` o al lanzarla manualmente; no crea una ejecución de compilación separada por pull request.
-4. Cuando termine con éxito, descarga el artefacto **NailStudio-APK** o usa el enlace fijo https://github.com/MomoSad26/Nails/releases/latest/download/NailStudio.apk.
-
-Si no hay una clave válida configurada en Secrets, la ejecución usa una firma temporal. Para instalar futuras versiones encima de la app sin desinstalarla, configura estos cuatro GitHub Actions Secrets con una clave privada propia: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. No subas el archivo JKS ni las contraseñas al repositorio.
-
-El workflow genera el esqueleto Android solo en el runner porque esta entrega se centra en la fuente Dart. Para desarrollar directamente en tu ordenador, ejecuta el paso `flutter create` anterior.
+El workflow también se puede lanzar a mano desde la pestaña **Actions** sobre cualquier rama; fuera de `main` compila y sube el artefacto **NailStudio-APK**, pero no crea Release.
 
 ### Firma del APK
 
-Si el repositorio no tiene una clave válida configurada, la compilación de lanzamiento utiliza una firma temporal generada por GitHub Actions; la clave privada no se incluye en los artefactos ni en el código del repositorio. Es adecuada para esta instalación inicial, teniendo en cuenta que, si en una ejecución futura se usa otra clave, Android exigirá desinstalar la aplicación anterior antes de instalar la nueva.
-
-Para conservar la firma en actualizaciones, crea tu propia clave y guarda los datos de forma segura en GitHub Actions Secrets:
+Android solo instala una actualización encima de la anterior si las dos están firmadas con la misma clave. Configura estos cuatro *GitHub Actions Secrets* con tu propia clave:
 
 - `ANDROID_KEYSTORE_BASE64`: archivo JKS codificado en base64.
 - `ANDROID_KEYSTORE_PASSWORD`: contraseña del almacén.
 - `ANDROID_KEY_ALIAS`: alias de la clave.
 - `ANDROID_KEY_PASSWORD`: contraseña de la clave.
 
-No subas el JKS ni las contraseñas al código del repositorio.
+Si faltan o no son válidos, el workflow firma con una clave temporal nueva en cada ejecución. Ese APK **no se puede instalar encima** del anterior: habría que desinstalar y se borrarían los datos. Antes de instalar un APK así, guarda una copia de seguridad.
 
-## Estructura
-
-```text
-manigest-app/
-├── .github/workflows/flutter.yml
-├── docs/
-│   ├── DECISIONES_TECNICAS.md
-│   ├── ENMIENDA_V1_1.md
-│   ├── ENMIENDA_V1_2.md
-│   ├── ENMIENDA_V1_3.md
-│   ├── ENMIENDA_V1_4.md
-│   ├── ESPECIFICACION_FUNCIONAL_V1_0.md
-│   └── PRUEBAS_MANUALES.md
-├── lib/
-│   ├── data/app_database.dart
-│   ├── services/whatsapp_service.dart
-│   ├── utils/date_utils_es.dart
-│   ├── utils/text_normalizer.dart
-│   └── main.dart
-├── test/text_normalizer_test.dart
-├── analysis_options.yaml
-└── pubspec.yaml
-```
+No subas el JKS ni las contraseñas al repositorio (`android/.gitignore` ya los excluye).
 
 ## Decisiones deliberadas
 
-- Una clienta que tenga citas no se elimina físicamente: al confirmar y dejar vencer Deshacer se conserva como inactiva para no romper las relaciones ni el historial.
-- Las acciones pendientes de Deshacer son temporales y viven en memoria; si la app se cierra durante esos cinco segundos, la operación se consolida.
-- WhatsApp se abre con el texto para revisión manual. No se afirma ni registra que el mensaje se haya enviado.
-- No incluye notificaciones recordatorias, PIN, backups, sincronización en la nube, login, multicuenta ni envío automático de WhatsApp.
-
-## Verificación
-
-El entorno donde se generó esta entrega no tenía Flutter/Dart instalado. Por eso no sería correcto afirmar que el APK ya fue compilado aquí. El workflow de GitHub realiza el análisis, las pruebas y la compilación al subir los archivos; revisa esa ejecución antes de considerar estable el APK.
+- Una clienta con citas no se borra físicamente: se archiva para no romper el historial.
+- Los Deshacer pendientes viven en memoria; si la app se cierra durante esos cinco segundos, la operación se consolida.
+- WhatsApp se abre con el texto para revisión manual. La app no confirma envío ni lectura.
+- No incluye PIN, sincronización en la nube, login, multicuenta ni envío automático de WhatsApp.

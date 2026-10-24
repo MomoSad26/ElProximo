@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
 
-import '../../data/app_database.dart';
-import '../../utils/date_utils_es.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/widgets/time_picker_12h.dart';
+import '../../data/app_database.dart';
+import '../../models/client.dart';
+import '../../models/service.dart';
+import '../../utils/date_utils_es.dart';
 import '../../utils/text_normalizer.dart';
 
 class AppointmentFormPage extends StatefulWidget {
   const AppointmentFormPage({super.key, required this.db, required this.onSaved, required this.onCreateClient, required this.onOpenCatalog,
-    required this.onBack, required this.currency, this.initialId, this.initialClientId, this.initialDate, this.initialDraft, this.resetStatusOnSave = false});
+    required this.onBack, required this.currency, this.dataVersion = 0, this.initialId, this.initialClientId, this.initialDate, this.initialDraft,
+    this.resetStatusOnSave = false});
   final AppDatabase db;
   final Future<void> Function() onSaved;
   final void Function(Map<String, dynamic> draft) onCreateClient;
   final void Function(Map<String, dynamic> draft) onOpenCatalog;
   final VoidCallback onBack;
   final String Function(num amount) currency;
+
+  /// Cambia cuando se modifican datos en otra ventana (por ejemplo, un servicio nuevo en el catálogo).
+  final int dataVersion;
   final int? initialId;
   final int? initialClientId;
   final DateTime? initialDate;
@@ -29,8 +36,11 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   final _searchClient = TextEditingController();
   final _totalController = TextEditingController();
   final _noteController = TextEditingController();
-  List<Map<String, Object?>> _clients = [];
-  List<Map<String, Object?>> _services = [];
+  List<Client> _clients = [];
+  List<Service> _services = [];
+
+  /// Servicios inactivos que la cita ya tenía; se muestran como «histórico» para poder conservarlos.
+  final List<Service> _historicServices = [];
   final Set<int> _selectedServices = {};
   int? _clientId;
   DateTime? _selectedDate;
@@ -49,6 +59,13 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant AppointmentFormPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Returning from the catalog: pick up new or edited services without losing the form.
+    if (oldWidget.dataVersion != widget.dataVersion && !_loading) _reloadCatalog();
+  }
+
   void _onTotalChanged() {
     if (!_updatingTotal && !_manualTotal) {
       _manualTotal = true;
@@ -56,14 +73,34 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     }
   }
 
+  /// Clientas activas más la seleccionada, aunque esté archivada, para no perderla al editar.
+  Future<List<Client>> _loadClients(int? selectedId) async {
+    final clients = await widget.db.getClients(includeInactive: false);
+    if (selectedId != null && !clients.any((client) => client.id == selectedId)) {
+      final selected = await widget.db.getClient(selectedId);
+      if (selected != null) clients.add(selected);
+    }
+    return clients;
+  }
+
+  List<Service> get _allServices => [..._services, ..._historicServices.where((h) => !_services.any((s) => s.id == h.id))];
+
+  Future<void> _reloadCatalog() async {
+    final services = await widget.db.getServices(activeOnly: true);
+    if (!mounted) return;
+    setState(() {
+      _services = services;
+      if (!_manualTotal) _recalculateTotal();
+    });
+  }
+
   Future<void> _load() async {
-    final loaded = await Future.wait([widget.db.getClients(), widget.db.getServices(activeOnly: true)]);
-    final clients = loaded[0] as List<Map<String, Object?>>;
-    final services = loaded[1] as List<Map<String, Object?>>;
+    final services = await widget.db.getServices(activeOnly: true);
     var clientId = widget.initialClientId;
     DateTime? date = widget.initialDate ?? DateTime.now();
     TimeOfDay? time = TimeOfDay.now();
     final selected = <int>{};
+    final historic = <Service>[];
     var note = '';
     var total = 0.0;
     var manual = false;
@@ -73,14 +110,15 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       date = draft['date'] as DateTime? ?? date;
       time = draft['time'] as TimeOfDay? ?? time;
       selected.addAll((draft['services'] as List<dynamic>? ?? []).whereType<int>());
+      historic.addAll((draft['historicServices'] as List<dynamic>? ?? []).whereType<Service>());
       note = draft['note'] as String? ?? '';
       total = (draft['total'] as num?)?.toDouble() ?? 0;
       manual = draft['manualTotal'] as bool? ?? false;
     } else if (widget.initialId != null) {
       final appointment = await widget.db.getAppointment(widget.initialId!);
       if (appointment != null) {
-        clientId = appointment['clienta_id'] as int;
-        final dateTime = DateTime.parse(appointment['fecha_hora'] as String);
+        clientId = appointment.clientId;
+        final dateTime = appointment.dateTime;
         if (widget.resetStatusOnSave) {
           final now = DateTime.now();
           date = DateTime(now.year, now.month, now.day);
@@ -89,26 +127,28 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
           date = DateTime(dateTime.year, dateTime.month, dateTime.day);
           time = TimeOfDay(hour: dateTime.hour, minute: dateTime.minute);
         }
-        note = appointment['nota'] as String? ?? '';
-        total = (appointment['precio_total'] as num).toDouble();
-        final currentServices = await widget.db.getAppointmentServices(widget.initialId!);
-        for (final service in currentServices) {
-          final serviceId = service['servicio_id'] as int?;
-          if (serviceId != null) {
-            selected.add(serviceId);
-            if (!services.any((s) => s['id'] == serviceId)) {
-              services.add({'id': serviceId, 'nombre': service['nombre_snapshot'], 'precio': service['precio_snapshot'], 'activo': 0});
-            }
+        note = appointment.note ?? '';
+        total = appointment.total;
+        for (final service in appointment.services) {
+          final serviceId = service.serviceId;
+          if (serviceId == null) continue;
+          selected.add(serviceId);
+          if (!services.any((s) => s.id == serviceId)) {
+            historic.add(Service(id: serviceId, name: service.name, price: service.price, active: false));
           }
         }
-        final snapshotSum = currentServices.fold<double>(0, (sum, item) => sum + (item['precio_snapshot'] as num).toDouble());
+        final snapshotSum = appointment.services.fold<double>(0, (sum, item) => sum + item.price);
         manual = (snapshotSum - total).abs() > 0.005;
       }
     }
+    final clients = await _loadClients(clientId);
     if (!mounted) return;
     setState(() {
       _clients = clients;
       _services = services;
+      _historicServices
+        ..clear()
+        ..addAll(historic);
       _clientId = clientId;
       _clientQuery = '';
       _clientSelectorOpen = false;
@@ -130,7 +170,8 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     _updatingTotal = false;
   }
 
-  double get _selectedServicesSum => _services.where((s) => _selectedServices.contains(s['id'] as int)).fold<double>(0, (sum, s) => sum + (s['precio'] as num).toDouble());
+  double get _selectedServicesSum =>
+      _allServices.where((s) => _selectedServices.contains(s.id)).fold<double>(0, (sum, s) => sum + s.price);
 
   void _recalculateTotal() => _setTotal(_selectedServicesSum);
 
@@ -139,6 +180,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     'date': _selectedDate,
     'time': _selectedTime,
     'services': _selectedServices.toList(),
+    'historicServices': List<Service>.of(_historicServices),
     'note': _noteController.text,
     'total': double.tryParse(_totalController.text.trim().replaceAll(',', '.')) ?? 0,
     'manualTotal': _manualTotal,
@@ -153,12 +195,10 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final launchedFromAgenda = widget.initialDate != null && widget.initialId == null;
-    final initialDate = launchedFromAgenda ? (_selectedDate ?? now) : now;
+    // Open the calendar on the date already in the form (the appointment's own date when editing).
     final selected = await showDatePicker(
       context: context,
-      initialDate: initialDate,
+      initialDate: _selectedDate ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       locale: const Locale('es'),
@@ -167,13 +207,10 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     if (selected != null) setState(() => _selectedDate = DateTime(selected.year, selected.month, selected.day));
   }
 
-  String _labelForSelectedClient(List<Map<String, Object?>> clients, int? id) {
+  String _labelForSelectedClient(List<Client> clients, int? id) {
     if (id == null) return '';
     for (final client in clients) {
-      if (client['id'] == id) {
-        final inactive = (client['activa'] as int? ?? 1) == 0;
-        return '${client['nombre']}${inactive ? ' · Inactiva' : ''}';
-      }
+      if (client.id == id) return client.displayName;
     }
     return '';
   }
@@ -195,9 +232,9 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     });
   }
 
-  void _selectClient(Map<String, Object?> client) {
+  void _selectClient(Client client) {
     setState(() {
-      _clientId = client['id'] as int;
+      _clientId = client.id;
       _searchClient.text = _labelForSelectedClient(_clients, _clientId);
       _clientQuery = '';
       _clientSelectorOpen = false;
@@ -207,14 +244,14 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   Widget _clientSelector() {
     final query = normalizeSearch(_clientQuery);
     final filtered = _clients.where((client) {
-      final searchable = normalizeSearch('${client['nombre']} ${client['telefono'] ?? ''}');
+      final searchable = normalizeSearch('${client.name} ${client.phone ?? ''}');
       return query.isEmpty || searchable.contains(query);
     }).toList();
 
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border.all(color: const Color(0xFF36516B)),
+        border: Border.all(color: AppColors.surfaceBorder),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -244,7 +281,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
             ),
           ),
           if (_clientSelectorOpen) ...[
-            const Divider(height: 1, color: Color(0xFF36516B)),
+            const Divider(height: 1, color: AppColors.surfaceBorder),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 220),
               child: ListView(
@@ -263,18 +300,16 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
                     )
                   else
                     ...filtered.map((client) {
-                      final inactive = (client['activa'] as int? ?? 1) == 0;
-                      final name = '${client['nombre']}${inactive ? ' · Inactiva' : ''}';
-                      final phone = (client['telefono'] as String?)?.trim() ?? '';
+                      final phone = client.phone?.trim() ?? '';
                       return ListTile(
                         dense: true,
                         leading: const Icon(Icons.person_outline_rounded),
-                        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        title: Text(client.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: phone.isEmpty ? null : Text(phone),
                         onTap: () => _selectClient(client),
                       );
                     }),
-                  const Divider(height: 1, color: Color(0xFF36516B)),
+                  const Divider(height: 1, color: AppColors.surfaceBorder),
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.person_add_alt_1_rounded),
@@ -288,6 +323,25 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
         ],
       ),
     );
+  }
+
+  /// Avisa si ya hay otra cita abierta a menos de una hora. La dueña decide si continuar.
+  Future<bool> _confirmOverlap(DateTime dateTime) async {
+    final nearby = await widget.db.getOpenAppointmentsNear(dateTime, excludingId: widget.initialId);
+    if (nearby.isEmpty || !mounted) return true;
+    final lines = nearby.map((appointment) => '• ${formatTime(appointment.dateTime)} · ${appointment.clientName}').join('\n');
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ya tienes una cita cerca de esa hora'),
+        content: Text('${formatDateCompact(dateTime)}, a menos de una hora:\n\n$lines\n\n¿Quieres guardar la cita de todas formas?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cambiar hora')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Guardar igualmente')),
+        ],
+      ),
+    );
+    return result == true;
   }
 
   Future<void> _save() async {
@@ -312,6 +366,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     final dateTime = DateTime(_selectedDate!.year, _selectedDate!.month, _selectedDate!.day, _selectedTime!.hour, _selectedTime!.minute);
     setState(() => _saving = true);
     try {
+      if (!await _confirmOverlap(dateTime)) return;
       await widget.db.saveAppointment(
         id: widget.initialId,
         clientId: _clientId!,
@@ -330,10 +385,11 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    final services = _allServices;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [OutlinedButton.icon(onPressed: widget.onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Volver')), const SizedBox(width: 12), Expanded(child: Text(widget.initialId == null ? 'Agregar cita' : widget.resetStatusOnSave ? 'Reprogramar cita' : 'Editar cita', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)))]),
       const SizedBox(height: 10),
-      if (_services.isEmpty) Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFF3B3219), borderRadius: BorderRadius.circular(12)), child: Row(children: [const Expanded(child: Text('El catálogo está vacío. Agrega un servicio antes de guardar una cita.')), TextButton(onPressed: () => widget.onOpenCatalog(_draft()), child: const Text('Abrir Catálogo'))])),
+      if (services.isEmpty) Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFF3B3219), borderRadius: BorderRadius.circular(12)), child: Row(children: [const Expanded(child: Text('El catálogo está vacío. Agrega un servicio antes de guardar una cita.')), TextButton(onPressed: () => widget.onOpenCatalog(_draft()), child: const Text('Abrir Catálogo'))])),
       Expanded(child: Form(
         key: _formKey,
         child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
@@ -351,19 +407,21 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
           const SizedBox(height: 18),
           const Text('Servicios *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           const SizedBox(height: 6),
-          if (_services.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('No hay servicios activos. El guardado queda bloqueado hasta que agregues uno.'))
-          else ..._services.map((service) {
-            final id = service['id'] as int;
-            final selected = _selectedServices.contains(id);
-            final active = (service['activo'] as int? ?? 0) == 1;
+          if (services.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('No hay servicios activos. El guardado queda bloqueado hasta que agregues uno.'))
+          else ...services.map((service) {
+            final selected = _selectedServices.contains(service.id);
             return CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('${service['nombre']}${active ? '' : ' · Inactivo (histórico)'}'),
-              subtitle: Text(widget.currency(service['precio'] as num)),
+              title: Text('${service.name}${service.active ? '' : ' · Inactivo (histórico)'}'),
+              subtitle: Text(widget.currency(service.price)),
               value: selected,
               onChanged: (value) {
                 setState(() {
-                  if (value == true) _selectedServices.add(id); else _selectedServices.remove(id);
+                  if (value == true) {
+                    _selectedServices.add(service.id);
+                  } else {
+                    _selectedServices.remove(service.id);
+                  }
                   if (!_manualTotal) _recalculateTotal();
                 });
               },
@@ -380,7 +438,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
           const SizedBox(height: 12),
           TextFormField(controller: _noteController, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Nota', hintText: 'Información adicional de la cita', alignLabelWithHint: true)),
           const SizedBox(height: 18),
-          FilledButton.icon(onPressed: _saving || _services.isEmpty ? null : _save, icon: const Icon(Icons.save_rounded), label: Text(_saving ? 'Guardando…' : 'Guardar cita')),
+          FilledButton.icon(onPressed: _saving || services.isEmpty ? null : _save, icon: const Icon(Icons.save_rounded), label: Text(_saving ? 'Guardando…' : 'Guardar cita')),
         ]),
       )),
     ]);

@@ -30,7 +30,7 @@ class SectionHeader extends StatelessWidget {
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 5),
-                Text(subtitle!, style: TextStyle(color: const Color(0xFFC0D0E0))),
+                Text(subtitle!, style: const TextStyle(color: Color(0xFFC0D0E0))),
               ],
             ],
           );

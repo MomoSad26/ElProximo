@@ -1,6 +1,13 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../models/appointment.dart';
+import '../models/appointment_status.dart';
+import '../models/client.dart';
+import '../models/service.dart';
 import '../utils/text_normalizer.dart';
 
 String _sqlDate(DateTime value) {
@@ -9,93 +16,179 @@ String _sqlDate(DateTime value) {
       '${two(value.hour)}:${two(value.minute)}:${two(value.second)}';
 }
 
+String? _digitsOrNull(String? phone) {
+  if (phone == null) return null;
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  return digits.isEmpty ? null : digits;
+}
+
+/// Error mostrado a la dueña cuando un archivo de copia no se puede importar.
+class BackupImportException implements Exception {
+  BackupImportException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
-  Database? _database;
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    final root = await getDatabasesPath();
-    final file = p.join(root, 'manigest.db');
-    _database = await openDatabase(
-      file,
-      version: 2,
-      onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
-      onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) {
-          await db.execute('ALTER TABLE clientas ADD COLUMN notificar_whatsapp_manual INTEGER NOT NULL DEFAULT 0');
-        }
-      },
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE clientas (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nombre TEXT NOT NULL,
-            nombre_normalizado TEXT NOT NULL,
-            telefono TEXT,
-            codigo_pais TEXT NOT NULL DEFAULT '+53',
-            telefono_local TEXT,
-            nota TEXT,
-            fecha_registro TEXT NOT NULL,
-            activa INTEGER NOT NULL DEFAULT 1,
-            notificar_whatsapp INTEGER NOT NULL DEFAULT 0,
-            notificar_whatsapp_manual INTEGER NOT NULL DEFAULT 0,
-            eliminada INTEGER NOT NULL DEFAULT 0
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE servicios (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nombre TEXT NOT NULL,
-            nombre_normalizado TEXT NOT NULL,
-            precio REAL NOT NULL CHECK(precio >= 0),
-            activo INTEGER NOT NULL DEFAULT 1
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE citas (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            clienta_id INTEGER NOT NULL,
-            fecha_hora TEXT NOT NULL,
-            precio_total REAL NOT NULL DEFAULT 0,
-            estado TEXT NOT NULL DEFAULT 'Programada',
-            nota TEXT,
-            creada_en TEXT NOT NULL,
-            cerrada_en TEXT,
-            oculto INTEGER NOT NULL DEFAULT 0,
-            FOREIGN KEY(clienta_id) REFERENCES clientas(id) ON DELETE RESTRICT
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE cita_servicios (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            cita_id INTEGER NOT NULL,
-            servicio_id INTEGER,
-            nombre_snapshot TEXT NOT NULL,
-            precio_snapshot REAL NOT NULL,
-            FOREIGN KEY(cita_id) REFERENCES citas(id) ON DELETE CASCADE,
-            FOREIGN KEY(servicio_id) REFERENCES servicios(id) ON DELETE SET NULL
-          )
-        ''');
-        await db.execute('CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)');
-        await db.execute('CREATE INDEX idx_citas_fecha ON citas(fecha_hora)');
-        await db.execute('CREATE INDEX idx_citas_estado ON citas(estado)');
-        await db.execute('CREATE INDEX idx_clientas_nombre ON clientas(nombre_normalizado)');
-        await db.execute('CREATE INDEX idx_citas_clienta ON citas(clienta_id)');
-        final defaults = <String, String>{
-          'nombre_negocio': 'Mi negocio de uñas',
-          'nombre_duena': 'Dueña',
-          'color_acento': '0xFF62DCEB',
-          'simbolo_moneda': r'$',
-        };
-        for (final entry in defaults.entries) {
-          await db.insert('configuracion', {'clave': entry.key, 'valor': entry.value});
-        }
-      },
-    );
-    return _database!;
+  /// Versión del esquema. Cada subida debe poder migrar desde cualquier versión anterior.
+  static const schemaVersion = 3;
+  static const fileName = 'manigest.db';
+  static const _requiredTables = {'clientas', 'servicios', 'citas', 'cita_servicios', 'configuracion'};
+  static const defaultSettings = <String, String>{
+    'nombre_negocio': 'Mi negocio de uñas',
+    'nombre_duena': 'Dueña',
+    'color_acento': '0xFF62DCEB',
+    'simbolo_moneda': r'$',
+    'recordatorio_minutos': '0',
+  };
+
+  Future<Database>? _opening;
+
+  Future<String> databaseFilePath() async => p.join(await getDatabasesPath(), fileName);
+
+  /// Comparte una única apertura aunque varias pantallas consulten a la vez al arrancar.
+  Future<Database> get database => _opening ??= _open();
+
+  Future<Database> _open() async {
+    try {
+      return await openDatabase(
+        await databaseFilePath(),
+        version: schemaVersion,
+        onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, version) => _ensureSchema(db),
+        onUpgrade: (db, oldVersion, newVersion) => _ensureSchema(db),
+      );
+    } catch (_) {
+      _opening = null;
+      rethrow;
+    }
   }
+
+  /// Crea lo que falte sin tocar lo existente. Sirve tanto para instalaciones nuevas como para
+  /// bases antiguas (o copias importadas) a las que les falten columnas añadidas después.
+  static Future<void> _ensureSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS clientas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL,
+        nombre_normalizado TEXT NOT NULL,
+        telefono TEXT,
+        codigo_pais TEXT NOT NULL DEFAULT '+53',
+        telefono_local TEXT,
+        telefono_digitos TEXT,
+        nota TEXT,
+        fecha_registro TEXT NOT NULL,
+        activa INTEGER NOT NULL DEFAULT 1,
+        notificar_whatsapp INTEGER NOT NULL DEFAULT 0,
+        notificar_whatsapp_manual INTEGER NOT NULL DEFAULT 0,
+        eliminada INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS servicios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL,
+        nombre_normalizado TEXT NOT NULL,
+        precio REAL NOT NULL CHECK(precio >= 0),
+        activo INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS citas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        clienta_id INTEGER NOT NULL,
+        fecha_hora TEXT NOT NULL,
+        precio_total REAL NOT NULL DEFAULT 0,
+        estado TEXT NOT NULL DEFAULT 'Programada',
+        nota TEXT,
+        creada_en TEXT NOT NULL,
+        cerrada_en TEXT,
+        oculto INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY(clienta_id) REFERENCES clientas(id) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cita_servicios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cita_id INTEGER NOT NULL,
+        servicio_id INTEGER,
+        nombre_snapshot TEXT NOT NULL,
+        precio_snapshot REAL NOT NULL,
+        FOREIGN KEY(cita_id) REFERENCES citas(id) ON DELETE CASCADE,
+        FOREIGN KEY(servicio_id) REFERENCES servicios(id) ON DELETE SET NULL
+      )
+    ''');
+    await db.execute('CREATE TABLE IF NOT EXISTS configuracion (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)');
+
+    await _ensureColumns(db, 'clientas', const {
+      'nombre_normalizado': "TEXT NOT NULL DEFAULT ''",
+      'telefono': 'TEXT',
+      'codigo_pais': "TEXT NOT NULL DEFAULT '+53'",
+      'telefono_local': 'TEXT',
+      'telefono_digitos': 'TEXT',
+      'nota': 'TEXT',
+      'activa': 'INTEGER NOT NULL DEFAULT 1',
+      'notificar_whatsapp': 'INTEGER NOT NULL DEFAULT 0',
+      'notificar_whatsapp_manual': 'INTEGER NOT NULL DEFAULT 0',
+      'eliminada': 'INTEGER NOT NULL DEFAULT 0',
+    });
+    await _ensureColumns(db, 'servicios', const {
+      'nombre_normalizado': "TEXT NOT NULL DEFAULT ''",
+      'activo': 'INTEGER NOT NULL DEFAULT 1',
+    });
+    await _ensureColumns(db, 'citas', const {
+      'nota': 'TEXT',
+      'cerrada_en': 'TEXT',
+      'oculto': 'INTEGER NOT NULL DEFAULT 0',
+    });
+
+    // Rellena los campos derivados que una base antigua puede no tener.
+    final clients = await db.query('clientas', columns: ['id', 'nombre', 'nombre_normalizado', 'telefono', 'telefono_digitos']);
+    final batch = db.batch();
+    for (final row in clients) {
+      final updates = <String, Object?>{};
+      final digits = _digitsOrNull(row['telefono'] as String?);
+      if (row['telefono_digitos'] != digits) updates['telefono_digitos'] = digits;
+      if ((row['nombre_normalizado'] as String? ?? '').isEmpty) {
+        updates['nombre_normalizado'] = normalizeSearch(row['nombre'] as String? ?? '');
+      }
+      if (updates.isNotEmpty) batch.update('clientas', updates, where: 'id = ?', whereArgs: [row['id']]);
+    }
+    final services = await db.query('servicios', columns: ['id', 'nombre'], where: "nombre_normalizado = ''");
+    for (final row in services) {
+      batch.update('servicios', {'nombre_normalizado': normalizeSearch(row['nombre'] as String? ?? '')},
+          where: 'id = ?', whereArgs: [row['id']]);
+    }
+    await batch.commit(noResult: true);
+
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_citas_fecha ON citas(fecha_hora)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_citas_estado ON citas(estado)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_citas_cierre ON citas(estado, cerrada_en)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_citas_clienta ON citas(clienta_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_clientas_nombre ON clientas(nombre_normalizado)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_clientas_telefono ON clientas(telefono_digitos)');
+
+    for (final entry in defaultSettings.entries) {
+      await db.insert('configuracion', {'clave': entry.key, 'valor': entry.value},
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+  }
+
+  static Future<void> _ensureColumns(Database db, String table, Map<String, String> columns) async {
+    final existing = (await db.rawQuery('PRAGMA table_info($table)')).map((row) => row['name'] as String).toSet();
+    for (final entry in columns.entries) {
+      if (!existing.contains(entry.key)) {
+        await db.execute('ALTER TABLE $table ADD COLUMN ${entry.key} ${entry.value}');
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Configuración
 
   Future<Map<String, String>> getSettings() async {
     final db = await database;
@@ -113,34 +206,40 @@ class AppDatabase {
     await batch.commit(noResult: true);
   }
 
-  Future<List<Map<String, Object?>>> getClients({bool includeInactive = true}) async {
+  // ---------------------------------------------------------------------------
+  // Clientas
+
+  Future<List<Client>> getClients({bool includeInactive = true}) async {
     final db = await database;
-    return db.query(
+    final rows = await db.query(
       'clientas',
       where: 'eliminada = 0${includeInactive ? '' : ' AND activa = 1'}',
       orderBy: 'nombre_normalizado COLLATE NOCASE ASC, nombre COLLATE NOCASE ASC',
     );
+    return rows.map(Client.fromRow).toList();
   }
 
-  Future<Map<String, Object?>?> getClient(int id) async {
+  Future<Client?> getClient(int id) async {
     final db = await database;
     final rows = await db.query('clientas', where: 'id = ? AND eliminada = 0', whereArgs: [id], limit: 1);
-    return rows.isEmpty ? null : rows.first;
+    return rows.isEmpty ? null : Client.fromRow(rows.first);
   }
 
   Future<int> saveClient({int? id, required String nombre, String? telefono, String codigoPais = '+53', String? telefonoLocal, String? nota,
       bool activa = true, bool notificarWhatsapp = false, bool notificarWhatsappManual = false}) async {
     final db = await database;
+    final phone = (telefono == null || telefono.trim().isEmpty) ? null : telefono.trim();
     final data = <String, Object?>{
       'nombre': nombre.trim(),
       'nombre_normalizado': normalizeSearch(nombre),
-      'telefono': (telefono == null || telefono.trim().isEmpty) ? null : telefono.trim(),
+      'telefono': phone,
+      'telefono_digitos': _digitsOrNull(phone),
       'codigo_pais': codigoPais.trim().isEmpty ? '+53' : codigoPais.trim(),
       'telefono_local': (telefonoLocal == null || telefonoLocal.trim().isEmpty) ? null : telefonoLocal.trim(),
       'nota': (nota == null || nota.trim().isEmpty) ? null : nota.trim(),
       'activa': activa ? 1 : 0,
-      'notificar_whatsapp': (telefono == null || telefono.trim().isEmpty || !notificarWhatsapp) ? 0 : 1,
-      'notificar_whatsapp_manual': (telefono == null || telefono.trim().isEmpty || !notificarWhatsappManual) ? 0 : 1,
+      'notificar_whatsapp': (phone == null || !notificarWhatsapp) ? 0 : 1,
+      'notificar_whatsapp_manual': (phone == null || !notificarWhatsappManual) ? 0 : 1,
     };
     if (id == null) {
       data['fecha_registro'] = _sqlDate(DateTime.now());
@@ -151,19 +250,21 @@ class AppDatabase {
   }
 
   Future<bool> isPhoneDuplicate(String? phone, {int? excludingId}) async {
-    if (phone == null || phone.trim().isEmpty) return false;
-    String digits(String value) => value.replaceAll(RegExp(r'\D'), '');
-    final target = digits(phone);
-    if (target.isEmpty) return false;
+    final digits = _digitsOrNull(phone);
+    if (digits == null) return false;
     final db = await database;
-    final rows = await db.query('clientas', where: 'eliminada = 0');
-    return rows.any((row) => row['id'] != excludingId && (row['telefono'] as String?) != null && digits(row['telefono'] as String) == target);
+    final rows = await db.query('clientas',
+        columns: ['id'],
+        where: 'eliminada = 0 AND telefono_digitos = ?${excludingId == null ? '' : ' AND id != ?'}',
+        whereArgs: [digits, ?excludingId],
+        limit: 1);
+    return rows.isNotEmpty;
   }
 
   Future<bool> clientHasAppointments(int id) async {
     final db = await database;
-    final result = await db.rawQuery('SELECT COUNT(*) AS total FROM citas WHERE clienta_id = ?', [id]);
-    return (result.first['total'] as int? ?? 0) > 0;
+    final total = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM citas WHERE clienta_id = ?', [id])) ?? 0;
+    return total > 0;
   }
 
   Future<void> setClientWhatsAppEnabled(int id, bool enabled) async {
@@ -202,17 +303,27 @@ class AppDatabase {
     }
   }
 
-  Future<List<Map<String, Object?>>> getServices({bool activeOnly = false}) async {
+  // ---------------------------------------------------------------------------
+  // Catálogo
+
+  Future<List<Service>> getServices({bool activeOnly = false}) async {
     final db = await database;
-    return db.query('servicios',
+    final rows = await db.query('servicios',
         where: activeOnly ? 'activo = 1' : null,
         orderBy: 'nombre_normalizado COLLATE NOCASE ASC, nombre COLLATE NOCASE ASC');
+    return rows.map(Service.fromRow).toList();
   }
 
-  Future<Map<String, Object?>?> getService(int id) async {
+  Future<Service?> getService(int id) async {
     final db = await database;
     final rows = await db.query('servicios', where: 'id = ?', whereArgs: [id], limit: 1);
-    return rows.isEmpty ? null : rows.first;
+    return rows.isEmpty ? null : Service.fromRow(rows.first);
+  }
+
+  Future<bool> hasActiveServices() async {
+    final db = await database;
+    final rows = await db.query('servicios', columns: ['id'], where: 'activo = 1', limit: 1);
+    return rows.isNotEmpty;
   }
 
   Future<int> saveService({int? id, required String nombre, required double precio}) async {
@@ -231,7 +342,7 @@ class AppDatabase {
     final db = await database;
     final rows = await db.query('servicios',
       where: 'nombre_normalizado = ?${excludingId == null ? '' : ' AND id != ?'}',
-      whereArgs: excludingId == null ? [normalizeSearch(nombre)] : [normalizeSearch(nombre), excludingId], limit: 1);
+      whereArgs: [normalizeSearch(nombre), ?excludingId], limit: 1);
     return rows.isNotEmpty;
   }
 
@@ -240,15 +351,24 @@ class AppDatabase {
     await db.update('servicios', {'activo': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<List<Map<String, Object?>>> _appointmentRows({
+  // ---------------------------------------------------------------------------
+  // Citas: lectura
+
+  static final _openStatuses = AppointmentStatus.values.where((status) => status.isOpen).toList();
+  static final _closedStatuses = AppointmentStatus.values.where((status) => status.isClosed).toList();
+
+  static String _placeholders(int count) => List.filled(count, '?').join(', ');
+
+  Future<List<Appointment>> _appointmentRows({
     String where = 'a.oculto = 0',
     List<Object?> args = const [],
     String orderBy = 'a.fecha_hora ASC',
+    int? limit,
+    int? offset,
   }) async {
     final db = await database;
-    return db.rawQuery('''
+    final rows = await db.rawQuery('''
       SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono,
-        c.notificar_whatsapp AS clienta_notificar_whatsapp,
         GROUP_CONCAT(cs.nombre_snapshot, ' · ') AS servicios_text
       FROM citas a
       JOIN clientas c ON c.id = a.clienta_id
@@ -256,32 +376,125 @@ class AppDatabase {
       WHERE $where
       GROUP BY a.id
       ORDER BY $orderBy
+      ${limit == null ? '' : 'LIMIT $limit'}
+      ${offset == null ? '' : 'OFFSET $offset'}
     ''', args);
+    return rows.map(Appointment.fromRow).toList();
   }
 
-  Future<List<Map<String, Object?>>> getAllAppointments() => _appointmentRows();
-
-  Future<List<Map<String, Object?>>> getAppointmentsByClient(int clientId, {int limit = 10}) =>
+  Future<List<Appointment>> getAppointmentsByClient(int clientId, {int limit = 10}) =>
       _appointmentRows(where: 'a.oculto = 0 AND a.clienta_id = ?', args: [clientId],
-          orderBy: 'a.fecha_hora DESC, a.id DESC').then((rows) => rows.take(limit).toList());
+          orderBy: 'a.fecha_hora DESC, a.id DESC', limit: limit);
 
-  Future<Map<String, Object?>?> getAppointment(int id) async {
-    final rows = await _appointmentRows(where: 'a.oculto = 0 AND a.id = ?', args: [id], orderBy: 'a.fecha_hora ASC');
-    if (rows.isEmpty) return null;
-    final services = await getAppointmentServices(id);
-    return {...rows.first, 'servicios': services};
+  /// Próxima cita programada de una clienta, para preparar el aviso por WhatsApp.
+  Future<Appointment?> getNextScheduledAppointment(int clientId, DateTime after) async {
+    final rows = await _appointmentRows(
+        where: 'a.oculto = 0 AND a.clienta_id = ? AND a.estado = ? AND a.fecha_hora > ?',
+        args: [clientId, AppointmentStatus.programada.dbValue, _sqlDate(after)],
+        limit: 1);
+    return rows.isEmpty ? null : rows.first;
   }
 
-  Future<List<Map<String, Object?>>> getAppointmentServices(int appointmentId) async {
+  Future<Appointment?> getAppointment(int id) async {
     final db = await database;
-    return db.query('cita_servicios', where: 'cita_id = ?', whereArgs: [appointmentId], orderBy: 'id ASC');
+    final rows = await db.rawQuery('''
+      SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono
+      FROM citas a JOIN clientas c ON c.id = a.clienta_id
+      WHERE a.oculto = 0 AND a.id = ?
+    ''', [id]);
+    if (rows.isEmpty) return null;
+    return Appointment.fromRow(rows.first, services: await getAppointmentServices(id));
   }
+
+  Future<List<AppointmentService>> getAppointmentServices(int appointmentId) async {
+    final db = await database;
+    final rows = await db.query('cita_servicios', where: 'cita_id = ?', whereArgs: [appointmentId], orderBy: 'id ASC');
+    return rows.map(AppointmentService.fromRow).toList();
+  }
+
+  /// Citas Programadas y Pendientes de cerrar (las que aún requieren acción).
+  Future<List<Appointment>> getOpenAppointments() => _appointmentRows(
+        where: 'a.oculto = 0 AND a.estado IN (${_placeholders(_openStatuses.length)})',
+        args: AppointmentStatus.dbValues(_openStatuses),
+      );
+
+  /// Historial paginado, de la cerrada más reciente a la más antigua.
+  Future<List<Appointment>> getClosedAppointments({int limit = 50, int offset = 0}) => _appointmentRows(
+        where: 'a.oculto = 0 AND a.estado IN (${_placeholders(_closedStatuses.length)})',
+        args: AppointmentStatus.dbValues(_closedStatuses),
+        orderBy: 'COALESCE(a.cerrada_en, a.fecha_hora) DESC, a.id DESC',
+        limit: limit,
+        offset: offset,
+      );
+
+  Future<List<Appointment>> getAppointmentsBetween(DateTime start, DateTime end) =>
+      _appointmentRows(where: 'a.oculto = 0 AND a.fecha_hora >= ? AND a.fecha_hora < ?',
+          args: [_sqlDate(start), _sqlDate(end)]);
+
+  /// Citas Programadas futuras, en orden, para programar recordatorios.
+  Future<List<Appointment>> getScheduledAppointmentsAfter(DateTime from, {int limit = 50}) => _appointmentRows(
+        where: 'a.oculto = 0 AND a.estado = ? AND a.fecha_hora > ?',
+        args: [AppointmentStatus.programada.dbValue, _sqlDate(from)],
+        limit: limit,
+      );
+
+  /// Citas abiertas a menos de [window] de [dateTime], para avisar de solapamientos.
+  Future<List<Appointment>> getOpenAppointmentsNear(DateTime dateTime,
+      {Duration window = const Duration(minutes: 60), int? excludingId}) {
+    return _appointmentRows(
+      where: 'a.oculto = 0 AND a.estado IN (${_placeholders(_openStatuses.length)}) '
+          'AND a.fecha_hora > ? AND a.fecha_hora < ?${excludingId == null ? '' : ' AND a.id != ?'}',
+      args: [
+        ...AppointmentStatus.dbValues(_openStatuses),
+        _sqlDate(dateTime.subtract(window)),
+        _sqlDate(dateTime.add(window)),
+        ?excludingId,
+      ],
+    );
+  }
+
+  /// Cuenta las citas entre [start] y [end] (sin incluir [end]) que no estén canceladas ni marcadas como No asistió.
+  Future<int> countActiveAppointmentsBetween(DateTime start, DateTime end) async {
+    final db = await database;
+    return Sqflite.firstIntValue(await db.rawQuery(
+          'SELECT COUNT(*) FROM citas WHERE oculto = 0 AND fecha_hora >= ? AND fecha_hora < ? AND estado NOT IN (?, ?)',
+          [_sqlDate(start), _sqlDate(end), AppointmentStatus.cancelada.dbValue, AppointmentStatus.noAsistio.dbValue],
+        )) ??
+        0;
+  }
+
+  /// Suma el total de las citas Terminadas cuya fecha de cierre cae en [start, end).
+  Future<double> getIncomeBetween(DateTime start, DateTime end) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT COALESCE(SUM(precio_total), 0) AS total FROM citas '
+      'WHERE oculto = 0 AND estado = ? AND cerrada_en >= ? AND cerrada_en < ?',
+      [AppointmentStatus.terminada.dbValue, _sqlDate(start), _sqlDate(end)],
+    );
+    return (rows.first['total'] as num).toDouble();
+  }
+
+  Future<Map<String, int>> getMonthAppointmentCounts(DateTime month) async {
+    final db = await database;
+    final start = DateTime(month.year, month.month, 1);
+    final end = DateTime(month.year, month.month + 1, 1);
+    final rows = await db.rawQuery('''
+      SELECT substr(fecha_hora, 1, 10) AS dia, COUNT(*) AS total
+      FROM citas
+      WHERE oculto = 0 AND estado IN (${_placeholders(_openStatuses.length)})
+        AND fecha_hora >= ? AND fecha_hora < ?
+      GROUP BY substr(fecha_hora, 1, 10)
+    ''', [...AppointmentStatus.dbValues(_openStatuses), _sqlDate(start), _sqlDate(end)]);
+    return {for (final row in rows) row['dia'] as String: row['total'] as int};
+  }
+
+  // ---------------------------------------------------------------------------
+  // Citas: escritura
 
   Future<int> saveAppointment({int? id, required int clientId, required DateTime dateTime,
       required List<int> serviceIds, required double total, String? nota, bool resetStatus = false}) async {
     if (serviceIds.isEmpty) throw ArgumentError('Selecciona al menos un servicio.');
     final db = await database;
-    final now = _sqlDate(DateTime.now());
     return db.transaction((txn) async {
       final data = <String, Object?>{
         'clienta_id': clientId,
@@ -289,41 +502,42 @@ class AppDatabase {
         'precio_total': total,
         'nota': (nota == null || nota.trim().isEmpty) ? null : nota.trim(),
       };
-      late final int appointmentId;
+      var previousServices = const <Map<String, Object?>>[];
+      final int appointmentId;
       if (id == null) {
-        data['estado'] = 'Programada';
-        data['creada_en'] = now;
+        data['estado'] = AppointmentStatus.programada.dbValue;
+        data['creada_en'] = _sqlDate(DateTime.now());
         appointmentId = await txn.insert('citas', data);
       } else {
         if (resetStatus) {
-          data['estado'] = 'Programada';
+          data['estado'] = AppointmentStatus.programada.dbValue;
           data['cerrada_en'] = null;
         }
         appointmentId = id;
-        final previousServices = await txn.query('cita_servicios', where: 'cita_id = ?', whereArgs: [id]);
+        previousServices = await txn.query('cita_servicios', where: 'cita_id = ?', whereArgs: [id]);
         await txn.update('citas', data, where: 'id = ?', whereArgs: [id]);
         await txn.delete('cita_servicios', where: 'cita_id = ?', whereArgs: [id]);
-        for (final serviceId in serviceIds) {
-          final serviceRows = await txn.query('servicios', where: 'id = ?', whereArgs: [serviceId], limit: 1);
-          if (serviceRows.isNotEmpty && (serviceRows.first['activo'] as int? ?? 0) == 1) {
-            final service = serviceRows.first;
-            await txn.insert('cita_servicios', {'cita_id': appointmentId, 'servicio_id': serviceId, 'nombre_snapshot': service['nombre'], 'precio_snapshot': service['precio']});
-          } else {
-            final previous = previousServices.where((row) => row['servicio_id'] == serviceId).toList();
-            if (previous.isNotEmpty) {
-              await txn.insert('cita_servicios', {'cita_id': appointmentId, 'servicio_id': serviceId, 'nombre_snapshot': previous.first['nombre_snapshot'], 'precio_snapshot': previous.first['precio_snapshot']});
+      }
+
+      // Active services take the current catalog snapshot; an inactive one is only kept
+      // if the appointment already had it, reusing its original snapshot.
+      for (final serviceId in serviceIds) {
+        final serviceRows = await txn.query('servicios', where: 'id = ? AND activo = 1', whereArgs: [serviceId], limit: 1);
+        Map<String, Object?>? snapshot;
+        if (serviceRows.isNotEmpty) {
+          snapshot = {'nombre_snapshot': serviceRows.first['nombre'], 'precio_snapshot': serviceRows.first['precio']};
+        } else {
+          for (final previous in previousServices) {
+            if (previous['servicio_id'] == serviceId) {
+              snapshot = {'nombre_snapshot': previous['nombre_snapshot'], 'precio_snapshot': previous['precio_snapshot']};
+              break;
             }
           }
         }
+        if (snapshot == null) continue;
+        await txn.insert('cita_servicios', {'cita_id': appointmentId, 'servicio_id': serviceId, ...snapshot});
       }
-      if (id == null) {
-        for (final serviceId in serviceIds) {
-          final rows = await txn.query('servicios', where: 'id = ? AND activo = 1', whereArgs: [serviceId], limit: 1);
-          if (rows.isEmpty) continue;
-          final service = rows.first;
-          await txn.insert('cita_servicios', {'cita_id': appointmentId, 'servicio_id': serviceId, 'nombre_snapshot': service['nombre'], 'precio_snapshot': service['precio']});
-        }
-      }
+
       final count = Sqflite.firstIntValue(await txn.rawQuery('SELECT COUNT(*) FROM cita_servicios WHERE cita_id = ?', [appointmentId])) ?? 0;
       if (count == 0) throw StateError('No se pudo guardar la cita: no hay servicios activos seleccionados.');
       return appointmentId;
@@ -334,30 +548,31 @@ class AppDatabase {
     final db = await database;
     // Deletions pending when the process was closed become committed on next launch.
     await db.delete('citas', where: 'oculto = 1');
-    final hiddenClients = await db.query('clientas', where: 'eliminada = 1');
+    final hiddenClients = await db.query('clientas', columns: ['id'], where: 'eliminada = 1');
     for (final client in hiddenClients) {
       await finalizeClientDelete(client['id'] as int);
     }
   }
 
-  Future<void> transitionOverdueAppointments() async {
+  /// Pasa a Pendiente de cerrar las citas cuya hora ya llegó. Devuelve cuántas cambiaron.
+  Future<int> transitionOverdueAppointments() async {
     final db = await database;
-    await db.update('citas', {'estado': 'Pendiente_de_cerrar'},
-      where: "oculto = 0 AND estado = 'Programada' AND fecha_hora <= ?", whereArgs: [_sqlDate(DateTime.now())]);
+    return db.update('citas', {'estado': AppointmentStatus.pendienteDeCerrar.dbValue},
+      where: 'oculto = 0 AND estado = ? AND fecha_hora <= ?',
+      whereArgs: [AppointmentStatus.programada.dbValue, _sqlDate(DateTime.now())]);
   }
 
-  Future<void> changeAppointmentStatus(int id, String status) async {
+  Future<void> changeAppointmentStatus(int id, AppointmentStatus status) async {
     final db = await database;
-    final finalStatus = {'Terminada', 'Cancelada', 'No_asistio'}.contains(status);
     await db.update('citas', {
-      'estado': status,
-      'cerrada_en': finalStatus ? _sqlDate(DateTime.now()) : null,
+      'estado': status.dbValue,
+      'cerrada_en': status.isClosed ? _sqlDate(DateTime.now()) : null,
     }, where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<void> restoreAppointmentStatus(int id, {required String status, String? closedAt}) async {
+  Future<void> restoreAppointmentStatus(int id, {required AppointmentStatus status, DateTime? closedAt}) async {
     final db = await database;
-    await db.update('citas', {'estado': status, 'cerrada_en': closedAt},
+    await db.update('citas', {'estado': status.dbValue, 'cerrada_en': closedAt == null ? null : _sqlDate(closedAt)},
         where: 'id = ?', whereArgs: [id]);
   }
 
@@ -376,26 +591,75 @@ class AppDatabase {
     await db.delete('citas', where: 'id = ? AND oculto = 1', whereArgs: [id]);
   }
 
-  Future<Map<String, int>> getMonthAppointmentCounts(DateTime month) async {
-    final db = await database;
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 1);
-    final rows = await db.rawQuery('''
-      SELECT substr(fecha_hora, 1, 10) AS dia, COUNT(*) AS total
-      FROM citas
-      WHERE oculto = 0 AND estado IN ('Programada', 'Pendiente_de_cerrar')
-        AND fecha_hora >= ? AND fecha_hora < ?
-      GROUP BY substr(fecha_hora, 1, 10)
-    ''', [_sqlDate(start), _sqlDate(end)]);
-    return {for (final row in rows) row['dia'] as String: row['total'] as int};
+  // ---------------------------------------------------------------------------
+  // Copia de seguridad
+
+  /// Devuelve el contenido completo de la base. Cierra la conexión antes de leer para que
+  /// todo lo pendiente quede escrito en el archivo; se reabre sola en la siguiente consulta.
+  Future<Uint8List> exportBackup() async {
+    await close();
+    return File(await databaseFilePath()).readAsBytes();
   }
 
-  Future<List<Map<String, Object?>>> getAppointmentsBetween(DateTime start, DateTime end) =>
-      _appointmentRows(where: 'a.oculto = 0 AND a.fecha_hora >= ? AND a.fecha_hora < ?',
-          args: [_sqlDate(start), _sqlDate(end)], orderBy: 'a.fecha_hora ASC');
+  /// Sustituye todos los datos por los de una copia. Antes guarda la base actual como
+  /// `manigest_antes_de_importar.db` en la misma carpeta, por si hay que volver atrás.
+  Future<void> importBackup(Uint8List bytes) async {
+    const header = 'SQLite format 3';
+    if (bytes.length < 100 || String.fromCharCodes(bytes.sublist(0, header.length)) != header) {
+      throw BackupImportException('El archivo elegido no es una copia de seguridad de NailStudio.');
+    }
+    final directory = await getDatabasesPath();
+    final candidatePath = p.join(directory, 'manigest_importacion.db');
+    final candidate = File(candidatePath);
+    await candidate.writeAsBytes(bytes, flush: true);
+    try {
+      final check = await openDatabase(candidatePath, readOnly: true, singleInstance: false);
+      try {
+        final tables = (await check.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"))
+            .map((row) => row['name'] as String)
+            .toSet();
+        if (!tables.containsAll(_requiredTables)) {
+          throw BackupImportException('El archivo elegido no es una copia de seguridad de NailStudio.');
+        }
+        final version = Sqflite.firstIntValue(await check.rawQuery('PRAGMA user_version')) ?? 0;
+        if (version > schemaVersion) {
+          throw BackupImportException('La copia se creó con una versión más nueva de la app. Actualiza NailStudio antes de importarla.');
+        }
+      } finally {
+        await check.close();
+      }
+    } on BackupImportException {
+      await candidate.delete();
+      rethrow;
+    } on DatabaseException {
+      await candidate.delete();
+      throw BackupImportException('El archivo está dañado o no es una copia de seguridad de NailStudio.');
+    }
+
+    await close();
+    final currentPath = await databaseFilePath();
+    final current = File(currentPath);
+    if (await current.exists()) {
+      await current.copy(p.join(directory, 'manigest_antes_de_importar.db'));
+    }
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecar = File('$currentPath$suffix');
+      if (await sidecar.exists()) await sidecar.delete();
+    }
+    await candidate.rename(currentPath);
+    // Reopening runs the migrations, so an older backup gains any missing columns.
+    await database;
+    await consolidateStaleDeletes();
+  }
 
   Future<void> close() async {
-    await _database?.close();
-    _database = null;
+    final opening = _opening;
+    _opening = null;
+    if (opening == null) return;
+    try {
+      await (await opening).close();
+    } catch (_) {
+      // A failed open leaves nothing to close.
+    }
   }
 }
