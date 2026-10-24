@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/app_database.dart';
+import '../../models/client.dart';
 import '../../utils/date_utils_es.dart';
 
 class ClientFormPage extends StatefulWidget {
-  const ClientFormPage({super.key, required this.db, required this.onSave, required this.onBack, this.initial, this.clientId, this.onCreateClient = false});
+  const ClientFormPage({super.key, required this.db, required this.onSave, required this.onBack, this.clientId});
   final AppDatabase db;
-  final Map<String, Object?>? initial;
   final int? clientId;
-  final bool onCreateClient;
   final VoidCallback onBack;
   final Future<void> Function(int id) onSave;
 
@@ -29,7 +28,7 @@ class _ClientFormPageState extends State<ClientFormPage> {
   bool _phoneWasPresent = false;
   bool _loading = true;
   bool _saving = false;
-  Map<String, Object?>? _client;
+  Client? _client;
 
   @override
   void initState() {
@@ -38,20 +37,19 @@ class _ClientFormPageState extends State<ClientFormPage> {
   }
 
   Future<void> _load() async {
-    var client = widget.initial;
-    if (widget.clientId != null) client = await widget.db.getClient(widget.clientId!);
+    final client = widget.clientId == null ? null : await widget.db.getClient(widget.clientId!);
     if (!mounted) return;
     if (client != null) {
       _client = client;
-      _name.text = client['nombre'] as String? ?? '';
-      final hasSavedPhone = (client['telefono'] as String?)?.isNotEmpty == true;
+      _name.text = client.name;
+      final hasSavedPhone = client.hasPhone;
       _phoneWasPresent = hasSavedPhone;
-      _notifyWhatsappManuallySet = (client['notificar_whatsapp_manual'] as int? ?? 0) == 1;
-      _countryCode.text = hasSavedPhone ? (client['codigo_pais'] as String? ?? '+53') : '+53';
-      _phone.text = client['telefono_local'] as String? ?? '';
+      _notifyWhatsappManuallySet = client.notifyWhatsappManual;
+      _countryCode.text = hasSavedPhone ? client.countryCode : '+53';
+      _phone.text = client.localPhone ?? '';
       // Compatibility fallback in case a database created by an earlier build lacks split fields.
-      if (_phone.text.isEmpty && (client['telefono'] as String?)?.isNotEmpty == true) {
-        final full = client['telefono'] as String;
+      if (_phone.text.isEmpty && hasSavedPhone) {
+        final full = client.phone!;
         final match = RegExp(r'^(\+\d{1,4})\s*(.*)$').firstMatch(full);
         if (match != null) {
           _countryCode.text = match.group(1)!;
@@ -60,11 +58,9 @@ class _ClientFormPageState extends State<ClientFormPage> {
           _phone.text = full;
         }
       }
-      _note.text = client['nota'] as String? ?? '';
-      _active = (client['activa'] as int? ?? 1) == 1;
-      _notifyWhatsapp = hasSavedPhone
-          ? (_notifyWhatsappManuallySet ? (client['notificar_whatsapp'] as int? ?? 0) == 1 : true)
-          : false;
+      _note.text = client.note ?? '';
+      _active = client.active;
+      _notifyWhatsapp = client.whatsappEnabled;
     }
     setState(() => _loading = false);
   }
@@ -178,8 +174,8 @@ class _ClientFormPageState extends State<ClientFormPage> {
           const SizedBox(height: 12),
           TextFormField(controller: _note, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Nota', alignLabelWithHint: true, hintText: 'Preferencias, alergias a productos, observaciones…')),
           const SizedBox(height: 12),
-          if (_client != null) _detailLineLocal(Icons.event_available_rounded, 'Fecha de registro', formatDateLong(DateTime.parse(_client!['fecha_registro'] as String))),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Clienta activa'), subtitle: const Text('Las clientas inactivas se conservan en el historial.'), value: _active, onChanged: (value) => setState(() => _active = value)),
+          if (_client != null) _detailLineLocal(Icons.event_available_rounded, 'Fecha de registro', formatDateLong(_client!.registeredAt)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Clienta activa'), subtitle: const Text('Las archivadas no aparecen en la lista ni al crear citas; su historial se conserva.'), value: _active, onChanged: (value) => setState(() => _active = value)),
           if (_phone.text.trim().isNotEmpty) SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Notificar por WhatsApp'), subtitle: const Text('La app prepara el mensaje; el envío se confirma en WhatsApp.'), value: _notifyWhatsapp, onChanged: (value) => setState(() {
                 _notifyWhatsapp = value;
                 _notifyWhatsappManuallySet = true;

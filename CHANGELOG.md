@@ -1,5 +1,31 @@
 # Cambios
 
+## 1.4.0 — Copias de seguridad, recordatorios y base técnica
+
+### Nuevo
+- **Copia de seguridad**: Ajustes → *Guardar copia* exporta todos los datos a un archivo `.db` que se puede guardar en Drive, el correo o un ordenador. *Restaurar copia* lo vuelve a cargar; antes guarda la base actual como `manigest_antes_de_importar.db` y rechaza archivos que no sean de NailStudio o que vengan de una versión más nueva.
+- **Recordatorios**: notificación local para la dueña 30 min, 1 h, 2 h o 1 día antes de cada cita programada (desactivado por defecto; Ajustes → Recordatorios). Se reprograman solos al crear, editar, cancelar o restaurar citas y tras reiniciar el teléfono.
+- **Aviso de solapamiento**: al guardar una cita a menos de una hora de otra Programada o Pendiente, la app lo avisa y deja elegir entre cambiar la hora o guardar igualmente.
+
+### Corregido
+- Al editar una cita, el calendario se abre en la fecha de la cita y no en el día actual.
+- El número de citas en la Agenda y el check del color en Ajustes usan texto azul marino: en blanco no se leían sobre los acentos claros. El anillo del color seleccionado ahora es claro (el azul marino no se veía sobre la tarjeta).
+- Ajustes mostraba «ManiGest v1.2»; ahora muestra la versión real, que sale de `lib/app_version.dart` y un test comprueba que coincida con `pubspec.yaml`.
+- Migración robusta: la base comprueba columna a columna lo que le falta (`codigo_pais`, `telefono_local`, etc.) en lugar de suponer el esquema de la versión anterior. También se aplica al restaurar copias antiguas.
+- «Eliminar clienta» con historial ahora se llama **Archivar**, explica qué ocurre, y las archivadas ya no aparecen en la lista (filtro *Mostrar archivadas*) ni en el selector de clienta al crear citas.
+- Tras añadir un servicio desde el aviso de catálogo vacío del formulario de cita, el formulario lo muestra al volver.
+
+### Rendimiento y arquitectura
+- Las pantallas ya no lanzan consultas a SQLite en cada redibujado: cargan una vez y solo recargan cuando cambian los datos. Escribir en el buscador de clientas filtra en memoria.
+- Inicio pide a SQLite solo las citas de hoy, los dos contadores semanales y la suma de ingresos (`SUM` sobre `cerrada_en`, con índice) en lugar de toda la tabla de citas. El Historial se carga de 50 en 50 con *Cargar más*.
+- El temporizador de 30 s solo redibuja si alguna cita pasó a Pendiente de cerrar; ya no hay escrituras dentro de `build`.
+- `dashboard_shell.dart` pasa de 1685 a ~700 líneas: cada pantalla está en su archivo y los datos usan modelos (`Client`, `Service`, `Appointment`) y `enum AppointmentStatus` en lugar de mapas y textos sueltos.
+- `saveAppointment` usa una sola lógica de snapshots para crear y editar. Los teléfonos duplicados se buscan por una columna indexada de dígitos.
+
+### Compilación
+- La carpeta `android/` está en el repositorio (mismo `applicationId` `com.example.manigest`, firma configurada en `build.gradle.kts`). El workflow ya no la genera ni la parchea con scripts.
+- Flutter fijado a 3.47.8 en CI; `flutter analyze` detiene la compilación ante cualquier aviso; la versión del APK y de la Release se leen de `pubspec.yaml`.
+
 ## 1.3.4 — Hora por listas simples y fecha sobre la hora
 
 - Se elimina el reloj visual del selector horario. El campo muestra hora, minutos y AM/PM como tres controles de texto independientes (ejemplo: `2 : 31 PM`).

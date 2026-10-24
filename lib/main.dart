@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/theme/app_colors.dart';
 import 'features/dashboard/dashboard_shell.dart';
 
-const _navy = Color(0xFF071A2B);
-const _surface = Color(0xFF102A43);
-const _surfaceBorder = Color(0xFF36516B);
-const _lightText = Color(0xFFF0F6FF);
-const _mutedText = Color(0xFFB7C9DC);
-const _turquoise = Color(0xFF62DCEB);
-const _gold = Color(0xFFF3C969);
+const _navy = AppColors.navy;
+const _surface = AppColors.surface;
+const _surfaceBorder = AppColors.surfaceBorder;
+const _lightText = AppColors.lightText;
+const _mutedText = AppColors.mutedText;
+const _turquoise = AppColors.turquoise;
+const _gold = AppColors.gold;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
