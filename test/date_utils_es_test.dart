@@ -13,6 +13,15 @@ void main() {
     });
   });
 
+  group('formatDateForAppointmentList', () {
+    test('uses unpadded day/month and a two-digit year', () {
+      expect(formatDateForAppointmentList(DateTime(2026, 10, 5)), '5/10/26');
+      expect(formatDateForAppointmentList(DateTime(2026, 3, 17)), '17/3/26');
+      expect(formatDateForAppointmentList(DateTime(2026, 3, 1)), '1/3/26');
+      expect(formatDateForAppointmentList(DateTime(2026, 11, 9)), '9/11/26');
+    });
+  });
+
   group('formatTime', () {
     test('uses 12-hour time with explicit AM/PM', () {
       expect(formatTime(DateTime(2026, 10, 23, 0, 5)), '12:05 AM');

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/app_database.dart';
 import '../../utils/date_utils_es.dart';
+import '../../core/widgets/time_picker_12h.dart';
 import '../../utils/text_normalizer.dart';
 
 class AppointmentFormPage extends StatefulWidget {
@@ -167,15 +168,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   }
 
   Future<void> _pickTime() async {
-    final selected = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-      helpText: 'Selecciona la hora (AM/PM)',
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
-        child: child!,
-      ),
-    );
+    final selected = await showTwelveHourTimePicker(context);
     if (selected != null) setState(() => _selectedTime = selected);
   }
 

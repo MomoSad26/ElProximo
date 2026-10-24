@@ -13,6 +13,7 @@ import '../clients/client_form_page.dart';
 import '../messages/message_preview_page.dart';
 import '../settings/settings_page.dart';
 import '../../utils/date_utils_es.dart';
+import '../../utils/income_calculator.dart';
 import '../../utils/text_normalizer.dart';
 
 class _PanelRoute {
@@ -62,6 +63,7 @@ class _DashboardShellState extends State<DashboardShell> {
   int _nextUndoId = 0;
   String _clientSearch = '';
   int _appointmentsTab = 0;
+  String _incomePeriod = 'Hoy';
   DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
   bool _edgeSwipeActive = false;
   double _edgeSwipeDistance = 0;
@@ -659,6 +661,7 @@ class _DashboardShellState extends State<DashboardShell> {
         final appointments = snapshot.data![0] as List<Map<String, Object?>>;
         final services = snapshot.data![1] as List<Map<String, Object?>>;
         final now = DateTime.now();
+        final incomeTotal = calculateIncomeForPeriod(appointments, now: now, period: _incomePeriod);
         final todays = appointments.where((appointment) {
           final date = DateTime.parse(appointment['fecha_hora'] as String);
           return date.year == now.year && date.month == now.month && date.day == now.day;
@@ -798,6 +801,38 @@ class _DashboardShellState extends State<DashboardShell> {
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+            _bodyCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Ingresos', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment<String>(value: 'Hoy', label: Text('Hoy')),
+                      ButtonSegment<String>(value: 'Semanal', label: Text('Semanal')),
+                      ButtonSegment<String>(value: 'Mensual', label: Text('Mensual')),
+                    ],
+                    selected: {_incomePeriod},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) {
+                      setState(() => _incomePeriod = selection.first);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    _currency(incomeTotal),
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Total de citas terminadas · cierre ${_incomePeriod.toLowerCase()}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFFC0D0E0)),
+                  ),
+                ],
+              ),
+            ),
             if (services.isEmpty) ...[
               const SizedBox(height: 14),
               _bodyCard(
@@ -874,6 +909,11 @@ class _DashboardShellState extends State<DashboardShell> {
                     '${appointment['clienta_nombre'] ?? 'Clienta'}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
+                  if (!compact)
+                    Text(
+                      formatDateForAppointmentList(date),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFFC0D0E0), fontWeight: FontWeight.w700),
+                    ),
                   if (!compact)
                     Text(
                       '${appointment['servicios_text'] ?? 'Sin servicios'} · ${_currency(appointment['precio_total'] as num)}',

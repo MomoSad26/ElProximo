@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.3.3 — Selector horario, fecha en Citas e ingresos
+
+- El selector horario tiene tres pasos: reloj exterior 1–12 sin números interiores, rueda independiente de minutos 00–59 y selector explícito AM/PM; precarga la hora actual del dispositivo.
+- Programadas, Pendientes por cerrar e Historial muestran fecha d/m/aa sin ceros iniciales junto con la hora de 12 h con AM/PM, conservando el orden de las listas.
+- Inicio incorpora Ingresos junto al resumen semanal, con filtros exclusivos Hoy / Semanal / Mensual.
+- Ingresos suma solo citas Terminada por su fecha de cierre `cerrada_en`, usa el `precio_total` editable y el símbolo de moneda configurado. Excluye los demás estados y citas sin cierre.
+- Se añaden pruebas para el formato de fecha corta y los límites diarios, semanales y mensuales del cálculo.
+
 ## 1.3.2 — Nombre NailStudio e icono de aplicación
 
 - Se cambia el nombre visible de la aplicación a **NailStudio**, incluido el título Flutter y la etiqueta del icono Android.

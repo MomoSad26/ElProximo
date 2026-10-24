@@ -154,14 +154,22 @@ Relaciones: una clienta tiene muchas citas (`historial`).
    - **Ver agenda de mañana** → abre Agenda posicionada en el día de mañana.
    - **Compartir catálogo por WhatsApp** → genera el mensaje del catálogo y abre el flujo de WhatsApp (§6.2).
 
-6. **Resumen semanal (opcional)**
+6. **Resumen semanal**
    - Mini contadores: “Citas esta semana: X” / “Citas próxima semana: Y”.
    - Sin gráficos.
 
-7. **Aviso de catálogo vacío**
+7. **Ingresos**
+   - Bloque próximo al resumen semanal; permanece visible aunque el total sea cero.
+   - Filtros mutuamente excluyentes: **Hoy / Semanal / Mensual**.
+   - El total utiliza el valor configurado en `simbolo_moneda`.
+   - Solo suma citas con estado `Terminada`, usando su `precio_total` editable.
+   - El periodo se define por `cerrada_en`: hoy, semana actual lunes-domingo o mes actual.
+   - No cuentan Programada, Pendiente_de_cerrar, Cancelada ni No_asistio.
+
+8. **Aviso de catálogo vacío**
    - Si no hay servicios activos en el Catálogo: “Tu catálogo está vacío. Agrega servicios para poder agendar citas” + botón directo a **Catálogo**.
 
-**Orden de bloques en pantalla:** 1 → 2 → 3 → 4 → 5 → 6 → 7. Los bloques 4, 6 y 7 se ocultan si no aplican.
+**Orden de bloques en pantalla:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Los bloques 4, 6 y 8 se ocultan si no aplican; Ingresos se mantiene visible.
 
 ---
 
@@ -204,7 +212,7 @@ Relaciones: una clienta tiene muchas citas (`historial`).
 - Visible en las pestañas Programadas y Pendientes de cerrar (y opcionalmente en Historial).
 - Abre el formulario de nueva cita **con fecha vacía** (la dueña debe configurarla manualmente).
 
-**Filas de cita:** hora, nombre de la clienta, servicios, precio total, estado. Al tocar → detalle.
+**Filas de cita:** hora en 12 h con AM/PM, nombre de la clienta y fecha d/m/aa sin ceros iniciales (por ejemplo, 5/10/26). También muestran servicios, precio total y estado. Al tocar → detalle. Se conservan los órdenes actuales de las listas.
 
 **Interacciones:**
 - **Tap** → detalle de cita (§4.3.1).
@@ -313,7 +321,7 @@ Se usa desde: Inicio (Agregar cita), Agenda (día seleccionado), Citas (Agregar 
 |---|---|
 | **Clienta** | Selector con buscador tolerante (§7.1). Opción **“Crear nueva clienta”** dentro del mismo formulario (nombre, teléfono opcional con código de país, nota opcional). |
 | **Fecha** | **Precargada** si viene desde Agenda (día seleccionado) o desde Ficha de clienta con día; **vacía** si viene desde Inicio “Agregar cita” o desde Citas “Agregar cita”. Siempre **editable**. |
-| **Hora** | Selector de hora. Obligatoria. |
+| **Hora** | Selector de tres pasos: reloj exterior con horas 1–12 y sin números interiores; selector separado de minutos 00–59; selector explícito y exclusivo AM/PM. Al abrirse, precarga la hora actual del dispositivo. Obligatoria. |
 | **Servicios** | Selector múltiple desde el Catálogo (solo activos). Al menos uno obligatorio. |
 | **Precio total** | **Auto-calculado** como la suma de `precio` de los servicios seleccionados (siempre desde el Catálogo). **Editable** por la dueña (override manual). |
 | **Estado** | Default `Programada`. No editable en el formulario de creación; se cambia desde el detalle o menú rápido. |
@@ -482,8 +490,9 @@ Regla única para el texto “mañana” vs fecha completa:
 
 ### 9.5 Formato de fecha y hora
 - Locale `es`.
-- Mostrar fechas como “17 de octubre de 2026” en contextos de lectura; “17/10/2026” o similar en listas compactas.
-- Hora en formato 24 h por defecto (configurable en v2 si se requiere).
+- Todas las horas visibles se muestran en formato de 12 h con AM/PM.
+- El selector de hora consta de reloj exterior 1–12, selector separado de minutos y selector explícito AM/PM; se abre con la hora actual del dispositivo.
+- Las filas de Programadas, Pendientes por cerrar e Historial muestran fecha d/m/aa, sin ceros a la izquierda en día ni mes (ejemplos: 5/10/26, 17/3/26, 1/3/26 y 9/11/26).
 
 ### 9.6 Accesibilidad
 - Contraste suficiente en iconos activos vs inactivos.
@@ -531,6 +540,8 @@ No implementar en esta versión (serán fases siguientes):
 - [ ] Aviso de pendientes de cerrar con contador y enlace.
 - [ ] Accesos rápidos funcionan: Agregar cita (fecha vacía), Agregar clienta, Agenda de mañana, Compartir catálogo.
 - [ ] Resumen semanal con contadores.
+- [ ] Ingresos junto al resumen semanal, con filtros exclusivos Hoy/Semanal/Mensual.
+- [ ] Solo cuenta citas Terminada usando precio_total y el periodo de cerrada_en.
 - [ ] Aviso de catálogo vacío con enlace.
 
 ### 11.3 Agenda
@@ -550,6 +561,7 @@ No implementar en esta versión (serán fases siguientes):
 - [ ] Long press 500 ms abre menú rápido con 5 opciones.
 - [ ] Detalle con las 7 acciones confirmadas.
 - [ ] Historial ordenado de más reciente a más antiguo.
+- [ ] Cada cita muestra fecha d/m/aa y hora de 12 h con AM/PM.
 - [ ] Cita reprogramada vuelve a Programadas con nueva fecha.
 
 ### 11.5 Clientes
@@ -568,7 +580,7 @@ No implementar en esta versión (serán fases siguientes):
 ### 11.7 Formulario de cita
 - [ ] Clienta con buscador tolerante y opción de crear nueva.
 - [ ] Fecha precargada desde Agenda; vacía desde Citas/Inicio.
-- [ ] Hora obligatoria.
+- [ ] Hora obligatoria; reloj 1–12 sin números interiores, minutos separados y selector AM/PM explícito, precargado con la hora actual.
 - [ ] Servicios múltiples desde Catálogo; al menos uno.
 - [ ] Precio total auto-calculado y editable; respeta edición manual.
 - [ ] Guardar crea la cita y aparece en Agenda y Citas.

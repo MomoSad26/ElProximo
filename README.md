@@ -1,6 +1,6 @@
 # NailStudio — Gestión de negocio de uñas
 
-NailStudio: aplicación Flutter móvil, offline-first y en español para gestionar clientas, citas, servicios, agenda y mensajes preelaborados de WhatsApp. Este proyecto incorpora las reglas funcionales v1.0, las aclaraciones v1.1, la navegación v1.2 y los cambios de Inicio, Citas y formato horario v1.3.
+NailStudio: aplicación Flutter móvil, offline-first y en español para gestionar clientas, citas, servicios, agenda y mensajes preelaborados de WhatsApp. La versión 1.3.3 incorpora el selector horario de tres pasos, la fecha corta en Citas y los ingresos por citas terminadas según su fecha de cierre.
 
 ## Identidad visual
 
@@ -14,6 +14,7 @@ NailStudio: aplicación Flutter móvil, offline-first y en español para gestion
 - Tema azul marino con textos claros y controles de alto contraste.
 - SQLite local con persistencia de clientas, citas, servicios y configuración.
 - Citas programadas, pendientes de cerrar e historial; revisión automática de citas vencidas al abrir la app y cada 30 segundos en primer plano.
+- Selector de hora en tres pasos (1–12, minutos y AM/PM); fechas d/m/aa en Citas e ingresos calculados por fecha de cierre de citas terminadas.
 - Agenda mensual con conteos por día, desplazamiento entre meses y acceso al detalle del día.
 - Ficha editable de clienta, selector de código de país editable con **+53** por defecto y últimas diez citas.
 - Eliminaciones confirmadas y posibilidad de **Deshacer durante cinco segundos**; los servicios se eliminan lógicamente.
@@ -89,6 +90,7 @@ manigest-app/
 │   ├── ENMIENDA_V1_1.md
 │   ├── ENMIENDA_V1_2.md
 │   ├── ENMIENDA_V1_3.md
+│   ├── ENMIENDA_V1_4.md
 │   ├── ESPECIFICACION_FUNCIONAL_V1_0.md
 │   └── PRUEBAS_MANUALES.md
 ├── lib/
