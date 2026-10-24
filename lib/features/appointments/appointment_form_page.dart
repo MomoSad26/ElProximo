@@ -167,11 +167,6 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     if (selected != null) setState(() => _selectedDate = DateTime(selected.year, selected.month, selected.day));
   }
 
-  Future<void> _pickTime() async {
-    final selected = await showTwelveHourTimePicker(context);
-    if (selected != null) setState(() => _selectedTime = selected);
-  }
-
   String _labelForSelectedClient(List<Map<String, Object?>> clients, int? id) {
     if (id == null) return '';
     for (final client in clients) {
@@ -346,7 +341,10 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
           const SizedBox(height: 8),
           LayoutBuilder(builder: (context, constraints) {
             final dateButton = OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_rounded), label: Text(_selectedDate == null ? 'Elegir fecha *' : formatDateCompact(_selectedDate!)));
-            final timeButton = OutlinedButton.icon(onPressed: _pickTime, icon: const Icon(Icons.schedule_rounded), label: Text(_selectedTime == null ? 'Elegir hora *' : formatTimeParts(_selectedTime!.hour, _selectedTime!.minute)));
+            final timeButton = TwelveHourTimePickerField(
+              value: _selectedTime ?? TimeOfDay.now(),
+              onChanged: (selected) => setState(() => _selectedTime = selected),
+            );
             if (constraints.maxWidth < 360) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [dateButton, const SizedBox(height: 8), timeButton]);
             return Row(children: [Expanded(child: dateButton), const SizedBox(width: 8), Expanded(child: timeButton)]);
           }),

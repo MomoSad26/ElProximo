@@ -888,16 +888,27 @@ class _DashboardShellState extends State<DashboardShell> {
         child: Row(
           children: [
             Container(
-              width: 88,
+              width: 98,
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
               decoration: BoxDecoration(
                 color: _accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(
-                formatTime(date),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: _accent, fontWeight: FontWeight.w700),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!compact)
+                    Text(
+                      formatDateForAppointmentList(date),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _accent, fontWeight: FontWeight.w700),
+                    ),
+                  Text(
+                    formatTime(date),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _accent, fontWeight: FontWeight.w700),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 10),
@@ -909,11 +920,6 @@ class _DashboardShellState extends State<DashboardShell> {
                     '${appointment['clienta_nombre'] ?? 'Clienta'}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  if (!compact)
-                    Text(
-                      formatDateForAppointmentList(date),
-                      style: const TextStyle(fontSize: 12, color: Color(0xFFC0D0E0), fontWeight: FontWeight.w700),
-                    ),
                   if (!compact)
                     Text(
                       '${appointment['servicios_text'] ?? 'Sin servicios'} · ${_currency(appointment['precio_total'] as num)}',

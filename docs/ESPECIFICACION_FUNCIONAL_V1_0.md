@@ -321,7 +321,7 @@ Se usa desde: Inicio (Agregar cita), Agenda (día seleccionado), Citas (Agregar 
 |---|---|
 | **Clienta** | Selector con buscador tolerante (§7.1). Opción **“Crear nueva clienta”** dentro del mismo formulario (nombre, teléfono opcional con código de país, nota opcional). |
 | **Fecha** | **Precargada** si viene desde Agenda (día seleccionado) o desde Ficha de clienta con día; **vacía** si viene desde Inicio “Agregar cita” o desde Citas “Agregar cita”. Siempre **editable**. |
-| **Hora** | Selector de tres pasos: reloj exterior con horas 1–12 y sin números interiores; selector separado de minutos 00–59; selector explícito y exclusivo AM/PM. Al abrirse, precarga la hora actual del dispositivo. Obligatoria. |
+| **Hora** | Campo de texto interactivo que muestra hora, minutos y AM/PM por separado (por ejemplo, `2 : 31 PM`). Tocar la hora abre una lista 1–12, tocar los minutos abre una lista 0–59 y tocar AM/PM abre dos opciones exclusivas. Cada elección actualiza el texto y cierra la lista. El valor inicial es la hora actual del dispositivo en nuevas citas; el selector se comparte con edición y reprogramación. Obligatoria. |
 | **Servicios** | Selector múltiple desde el Catálogo (solo activos). Al menos uno obligatorio. |
 | **Precio total** | **Auto-calculado** como la suma de `precio` de los servicios seleccionados (siempre desde el Catálogo). **Editable** por la dueña (override manual). |
 | **Estado** | Default `Programada`. No editable en el formulario de creación; se cambia desde el detalle o menú rápido. |
@@ -491,7 +491,7 @@ Regla única para el texto “mañana” vs fecha completa:
 ### 9.5 Formato de fecha y hora
 - Locale `es`.
 - Todas las horas visibles se muestran en formato de 12 h con AM/PM.
-- El selector de hora consta de reloj exterior 1–12, selector separado de minutos y selector explícito AM/PM; se abre con la hora actual del dispositivo.
+- El selector de hora presenta texto de tres partes tocables (hora, minutos y AM/PM) con listas simples; no tiene reloj visual, rueda ni selector de 24 horas. Se abre precargado con la hora actual del dispositivo para una cita nueva.
 - Las filas de Programadas, Pendientes por cerrar e Historial muestran fecha d/m/aa, sin ceros a la izquierda en día ni mes (ejemplos: 5/10/26, 17/3/26, 1/3/26 y 9/11/26).
 
 ### 9.6 Accesibilidad
@@ -580,7 +580,7 @@ No implementar en esta versión (serán fases siguientes):
 ### 11.7 Formulario de cita
 - [ ] Clienta con buscador tolerante y opción de crear nueva.
 - [ ] Fecha precargada desde Agenda; vacía desde Citas/Inicio.
-- [ ] Hora obligatoria; reloj 1–12 sin números interiores, minutos separados y selector AM/PM explícito, precargado con la hora actual.
+- [ ] Hora obligatoria; hora, minutos y AM/PM son partes tocables separadas que abren listas simples y actualizan el texto; sin reloj visual, rueda ni selector de 24 h.
 - [ ] Servicios múltiples desde Catálogo; al menos uno.
 - [ ] Precio total auto-calculado y editable; respeta edición manual.
 - [ ] Guardar crea la cita y aparece en Agenda y Citas.

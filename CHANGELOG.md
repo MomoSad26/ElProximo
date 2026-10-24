@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.3.4 — Hora por listas simples y fecha sobre la hora
+
+- Se elimina el reloj visual del selector horario. El campo muestra hora, minutos y AM/PM como tres controles de texto independientes (ejemplo: `2 : 31 PM`).
+- Tocar la hora abre una lista del 1 al 12; tocar minutos abre una lista del 0 al 59; tocar AM/PM abre las opciones exclusivas AM y PM. La selección actualiza inmediatamente el campo y cierra la lista.
+- Las citas nuevas mantienen la hora actual del dispositivo como valor inicial; crear, editar y reprogramar comparten el mismo campo.
+- En Programadas, Pendientes por cerrar e Historial la fecha d/m/aa se mueve encima de la hora, con la misma fuente, tamaño y peso. Se elimina la fecha que aparecía debajo del nombre.
+- Se añaden pruebas de interacción para los tres controles y se actualiza la enmienda funcional con la regla definitiva sin reloj ni selector de 24 h.
+
 ## 1.3.3 — Selector horario, fecha en Citas e ingresos
 
 - El selector horario tiene tres pasos: reloj exterior 1–12 sin números interiores, rueda independiente de minutos 00–59 y selector explícito AM/PM; precarga la hora actual del dispositivo.
