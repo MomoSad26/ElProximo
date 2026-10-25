@@ -763,11 +763,11 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
               ]),
             ),
           ),
+          bottomNavigationBar: _route.kind == PanelKind.section && !_route.fromAppointmentForm
+              ? _bottomNavigationBar()
+              : null,
         ),
       ),
-      bottomNavigationBar: _route.kind == PanelKind.section && !_route.fromAppointmentForm
-          ? _bottomNavigationBar()
-          : null,
     );
   }
 }
