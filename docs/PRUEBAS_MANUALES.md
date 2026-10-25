@@ -27,6 +27,7 @@
 - [ ] Crea una cita pasada, reinicia/espera el refresco y verifica Pendiente de cerrar.
 - [ ] Elimina una cita y prueba Deshacer dentro de los cinco segundos.
 - [ ] Edita una cita de otro mes: el calendario abre en ese mes.
+- [ ] Selector de hora: toca hora, minutos y AM/PM con el pulgar; cada uno abre su lista y nunca la vecina. Tocar el «:» no hace nada.
 - [ ] Crea una cita a menos de una hora de otra: aparece el aviso; *Cambiar hora* no guarda, *Guardar igualmente* sí.
 - [ ] Termina más de 50 citas y comprueba *Cargar más* en Historial.
 

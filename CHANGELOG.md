@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.4.1 — Selector de hora más grande
+
+- El selector de hora («2:31 PM») usa letra de 30 px y cada parte (hora, minutos, AM/PM) es un botón propio de al menos 64×64 dp, con fondo y borde para distinguirlos.
+- Entre las partes hay separación fija; el «:» y el espacio antes de AM/PM no responden a toques.
+- La parte tocada se resalta mientras se pulsa.
+- En pantallas estrechas (menos de 280 dp disponibles) la letra baja a 24 px y cada parte sigue midiendo al menos 56×56 dp.
+- En el formulario de cita la hora va en su propia fila, debajo de la fecha y a todo el ancho; antes compartía fila con la fecha y no cabía a esta escala. Es el mismo campo en crear, editar y reprogramar.
+- Se mantiene el formato 12 h y las listas 1–12, 0–59 y AM/PM.
+
 ## 1.4.0 — Copias de seguridad, recordatorios y base técnica
 
 ### Nuevo

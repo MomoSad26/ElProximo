@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// A compact, accessible time field with three independently editable parts.
+/// Large, accessible time field with three independently tappable parts (min. 56×56 dp each).
 /// Tapping a part opens a plain list; no clock face or 24-hour dial is shown.
 class TwelveHourTimePickerField extends StatelessWidget {
   const TwelveHourTimePickerField({
@@ -132,31 +132,45 @@ class TwelveHourTimePickerField extends StatelessWidget {
     if (selected != null) onChanged(_withPeriod(selected));
   }
 
+  /// Ancho disponible por debajo del cual se usa la escala compacta (teléfonos de 320 dp).
+  static const _compactBreakpoint = 280.0;
+
   Widget _part(
     BuildContext context, {
     required Key key,
     required String text,
     required String tooltip,
     required VoidCallback onTap,
+    required _TimePickerScale scale,
+    double extraWidth = 0,
   }) {
-    final theme = Theme.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-          child: Text(
-            text,
-            style: TextStyle(
-              color: theme.colorScheme.primary,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              decoration: TextDecoration.underline,
-              decorationColor: theme.colorScheme.primary.withValues(alpha: 0.65),
-              decorationThickness: 1.2,
+      child: Material(
+        color: primary.withValues(alpha: 0.10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: primary.withValues(alpha: 0.45)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          // Brief highlight while pressed confirms which part was touched.
+          highlightColor: primary.withValues(alpha: 0.28),
+          splashColor: primary.withValues(alpha: 0.34),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: scale.partSize + extraWidth, minHeight: scale.partSize),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: scale.horizontalPadding),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  text,
+                  style: TextStyle(color: primary, fontSize: scale.fontSize, fontWeight: FontWeight.w800, height: 1),
+                ),
+              ),
             ),
           ),
         ),
@@ -169,39 +183,69 @@ class TwelveHourTimePickerField extends StatelessWidget {
     return InputDecorator(
       decoration: const InputDecoration(
         labelText: 'Hora',
-        isDense: true,
-        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        contentPadding: EdgeInsets.fromLTRB(10, 14, 10, 10),
         border: OutlineInputBorder(),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.max,
-        children: [
-          _part(
-            context,
-            key: const ValueKey('timePickerHour'),
-            text: '$_hour12',
-            tooltip: 'Cambiar hora',
-            onTap: () => _chooseHour(context),
-          ),
-          const Text(':', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          _part(
-            context,
-            key: const ValueKey('timePickerMinute'),
-            text: _minuteText,
-            tooltip: 'Cambiar minutos',
-            onTap: () => _chooseMinute(context),
-          ),
-          const SizedBox(width: 2),
-          _part(
-            context,
-            key: const ValueKey('timePickerPeriod'),
-            text: _periodText,
-            tooltip: 'Cambiar AM o PM',
-            onTap: () => _choosePeriod(context),
-          ),
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final scale = constraints.maxWidth < _compactBreakpoint ? _TimePickerScale.compact : _TimePickerScale.large;
+        // The ":" and the gaps are plain, non-interactive widgets: taps there do nothing.
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _part(
+              context,
+              key: const ValueKey('timePickerHour'),
+              text: '$_hour12',
+              tooltip: 'Cambiar hora',
+              onTap: () => _chooseHour(context),
+              scale: scale,
+            ),
+            SizedBox(
+              key: const ValueKey('timePickerSeparator'),
+              width: scale.colonGap,
+              child: Text(':', textAlign: TextAlign.center, style: TextStyle(fontSize: scale.fontSize, fontWeight: FontWeight.w800)),
+            ),
+            _part(
+              context,
+              key: const ValueKey('timePickerMinute'),
+              text: _minuteText,
+              tooltip: 'Cambiar minutos',
+              onTap: () => _chooseMinute(context),
+              scale: scale,
+            ),
+            SizedBox(width: scale.periodGap),
+            _part(
+              context,
+              key: const ValueKey('timePickerPeriod'),
+              text: _periodText,
+              tooltip: 'Cambiar AM o PM',
+              onTap: () => _choosePeriod(context),
+              scale: scale,
+              extraWidth: 8,
+            ),
+          ],
+        );
+      }),
     );
   }
+}
+
+/// Tamaños del selector. Ambas escalas dan a cada parte al menos 56×56 dp (el mínimo exigido es 48×48).
+enum _TimePickerScale {
+  large(fontSize: 30, partSize: 64, horizontalPadding: 12, colonGap: 22, periodGap: 16),
+  compact(fontSize: 24, partSize: 56, horizontalPadding: 6, colonGap: 12, periodGap: 10);
+
+  const _TimePickerScale({
+    required this.fontSize,
+    required this.partSize,
+    required this.horizontalPadding,
+    required this.colonGap,
+    required this.periodGap,
+  });
+
+  final double fontSize;
+  final double partSize;
+  final double horizontalPadding;
+  final double colonGap;
+  final double periodGap;
 }
