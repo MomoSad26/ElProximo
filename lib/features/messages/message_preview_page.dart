@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../../services/whatsapp_service.dart';
 
 class MessagePreviewPage extends StatefulWidget {
-  const MessagePreviewPage({super.key, required this.initialText, required this.title, required this.onBack, this.phone});
+  const MessagePreviewPage({super.key, required this.initialText, required this.title, required this.onBack, this.phone, this.channel = 'whatsapp'});
   final String initialText;
   final String title;
   final String? phone;
+  final String channel;
   final VoidCallback onBack;
   @override
   State<MessagePreviewPage> createState() => _MessagePreviewPageState();
@@ -26,10 +27,17 @@ class _MessagePreviewPageState extends State<MessagePreviewPage> {
       return;
     }
     setState(() => _opening = true);
-    final opened = await WhatsAppService.openMessage(phone: widget.phone, message: _message.text.trim());
+    final opened = widget.channel == 'sms'
+        ? await WhatsAppService.openSms(phone: widget.phone ?? '', message: _message.text.trim())
+        : await WhatsAppService.openMessage(phone: widget.phone, message: _message.text.trim());
     if (!mounted) return;
     setState(() => _opening = false);
-    if (!opened) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo abrir WhatsApp. Comprueba que esté instalado o usa WhatsApp Web.')));
+    if (!opened) {
+      final error = widget.channel == 'sms'
+          ? 'No se pudo abrir la aplicación de SMS. Comprueba que haya una app de mensajes configurada.'
+          : 'No se pudo abrir WhatsApp. Comprueba que esté instalado o usa WhatsApp Web.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   @override
@@ -40,8 +48,15 @@ class _MessagePreviewPageState extends State<MessagePreviewPage> {
     const SizedBox(height: 12),
     Expanded(child: TextField(controller: _message, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, decoration: const InputDecoration(labelText: 'Mensaje editable', alignLabelWithHint: true, hintText: 'Edita el texto antes de abrir WhatsApp.'))),
     const SizedBox(height: 12),
-    SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _opening ? null : _send, icon: _opening ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded), label: Text(_opening ? 'Abriendo WhatsApp…' : 'Abrir WhatsApp'))),
+    SizedBox(width: double.infinity, child: FilledButton.icon(
+      onPressed: _opening ? null : _send,
+      icon: _opening ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
+      label: Text(_opening ? 'Abriendo aplicación…' : widget.channel == 'sms' ? 'Abrir app de SMS' : 'Abrir WhatsApp'),
+    )),
     const SizedBox(height: 8),
-    const Text('La app no puede confirmar si el mensaje se envió o fue leído.', style: TextStyle(fontSize: 11, color: Color(0xFFA9BED2))),
+    Text(widget.channel == 'sms'
+        ? 'Se abrirá la app nativa con el texto preparado. La app no confirma si el SMS se envió.'
+        : 'La app no puede confirmar si el mensaje se envió o fue leído.',
+      style: const TextStyle(fontSize: 11, color: Color(0xFFA9BED2))),
   ]);
 }

@@ -43,6 +43,8 @@ class PanelRoute {
     this.reprogram = false,
     this.fromAppointmentForm = false,
     this.resumeWhatsappAppointmentId,
+    this.resumeSmsAppointmentId,
+    this.messageChannel = 'whatsapp',
     this.message,
     this.phone,
     this.title,
@@ -64,6 +66,8 @@ class PanelRoute {
   /// La ventana se abrió desde el formulario de cita (clienta nueva o catálogo) y vuelve a él.
   final bool fromAppointmentForm;
   final int? resumeWhatsappAppointmentId;
+  final int? resumeSmsAppointmentId;
+  final String messageChannel;
   final String? message;
   final String? phone;
   final String? title;

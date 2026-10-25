@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/data_loader.dart';
 import '../../core/widgets/panel_widgets.dart';
-import '../../core/widgets/section_header.dart';
 import '../../data/app_database.dart';
 import '../../models/appointment.dart';
 import '../../utils/date_utils_es.dart';
@@ -70,11 +69,10 @@ class _HomePageState extends State<HomePage> {
         ),
       );
 
-  Widget _incomeCard() {
+  Widget _incomeContent() {
     final period = _incomePeriod;
     final (start, end) = period.boundsFor(DateTime.now());
-    return BodyCard(
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const CardTitle('Ingresos'),
@@ -102,8 +100,7 @@ class _HomePageState extends State<HomePage> {
             style: const TextStyle(fontSize: 12, color: AppColors.secondaryText),
           ),
         ],
-      ),
-    );
+      );
   }
 
   @override
@@ -115,10 +112,28 @@ class _HomePageState extends State<HomePage> {
       reloadKey: (widget.dataVersion, DateUtils.dateOnly(now)),
       builder: (context, data) {
         final greeting = controller.settings['nombre_duena'] ?? 'Dueña';
+        final businessName = controller.settings['nombre_negocio'] ?? 'Mi negocio de uñas';
         final todays = data.today;
         return ListView(
           children: [
-            SectionHeader('Hola, $greeting', subtitle: formatDateWithWeekday(now)),
+            Row(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset('assets/icon/nailstudio_icon.jpg', width: 48, height: 48, fit: BoxFit.cover),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(
+                businessName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              )),
+            ]),
+            const SizedBox(height: 14),
+            Text('Hola, $greeting', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(formatDateWithWeekday(now), style: const TextStyle(color: AppColors.secondaryText)),
+            const SizedBox(height: 8),
             Text(
               'Hoy tienes ${todays.length} ${todays.length == 1 ? 'cita' : 'citas'}.',
               style: const TextStyle(color: AppColors.secondaryText),
@@ -163,24 +178,7 @@ class _HomePageState extends State<HomePage> {
                       label: const Text('Agregar clienta'),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => controller.openSection(AppSection.citas),
-                      icon: const Icon(Icons.event_note_rounded),
-                      label: const Text('Citas'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => controller.prepareCatalogMessage(openWhatsApp: true),
-                      icon: const Icon(Icons.share_rounded),
-                      label: const Text('Compartir catálogo'),
-                    ),
-                  ),
+
                 ],
               ),
             ),
@@ -198,11 +196,15 @@ class _HomePageState extends State<HomePage> {
                       _counter('Citas próxima semana', data.nextWeek),
                     ],
                   ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Divider(height: 1),
+                  ),
+                  _incomeContent(),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            _incomeCard(),
             if (!data.hasServices) ...[
               const SizedBox(height: 14),
               BodyCard(

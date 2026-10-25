@@ -6,13 +6,13 @@ Descarga directa del último APK: https://github.com/MomoSad26/Nails/releases/la
 
 ## Qué incluye
 
-- Pantalla raíz con seis monedas: Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes. Las ventanas se apilan y **Volver** coincide con el botón Atrás de Android.
+- Navegación inferior fija con seis secciones: Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes. Los subflujos se apilan y **Volver** coincide con el botón Atrás de Android.
 - **Inicio**: citas de hoy, accesos rápidos, resumen semanal e ingresos (Hoy / Semanal / Mensual) de las citas terminadas según su fecha de cierre.
 - **Citas**: Programadas, Pendientes por cerrar e Historial paginado. Las citas vencidas pasan solas a Pendiente de cerrar. Al guardar una cita a menos de una hora de otra, la app avisa.
 - **Agenda** mensual con el número de citas por día.
 - **Clientes**: ficha editable, código de país (+53 por defecto) y últimas diez citas. Una clienta con historial se **archiva** en lugar de borrarse.
-- **Catálogo**: el precio de cada servicio queda guardado en la cita (snapshot); el total de la cita es editable.
-- **WhatsApp**: mensajes preparados y editables. La app solo abre WhatsApp; el envío lo hace la dueña.
+- **Catálogo**: servicios activos/inactivos, borrado definitivo solo cuando no hay citas asociadas y conservación de snapshots históricos; el total de cada cita es editable.
+- **Notificaciones**: preferencias separadas para WhatsApp y SMS; ambos canales abren su aplicación nativa con el texto preparado y editable. La dueña confirma el envío.
 - **Recordatorios**: notificación en el teléfono antes de cada cita (Ajustes → Recordatorios).
 - **Copia de seguridad**: Ajustes → *Guardar copia* / *Restaurar copia*.
 - Eliminaciones y cambios de estado con confirmación y **Deshacer durante cinco segundos**.

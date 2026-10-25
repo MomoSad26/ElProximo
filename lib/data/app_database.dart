@@ -35,7 +35,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   /// Versión del esquema. Cada subida debe poder migrar desde cualquier versión anterior.
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
   static const fileName = 'manigest.db';
   static const _requiredTables = {'clientas', 'servicios', 'citas', 'cita_servicios', 'configuracion'};
   static const defaultSettings = <String, String>{
@@ -85,6 +85,8 @@ class AppDatabase {
         activa INTEGER NOT NULL DEFAULT 1,
         notificar_whatsapp INTEGER NOT NULL DEFAULT 0,
         notificar_whatsapp_manual INTEGER NOT NULL DEFAULT 0,
+        notificar_sms INTEGER NOT NULL DEFAULT 0,
+        notificar_sms_manual INTEGER NOT NULL DEFAULT 0,
         eliminada INTEGER NOT NULL DEFAULT 0
       )
     ''');
@@ -94,7 +96,8 @@ class AppDatabase {
         nombre TEXT NOT NULL,
         nombre_normalizado TEXT NOT NULL,
         precio REAL NOT NULL CHECK(precio >= 0),
-        activo INTEGER NOT NULL DEFAULT 1
+        activo INTEGER NOT NULL DEFAULT 1,
+        eliminado INTEGER NOT NULL DEFAULT 0
       )
     ''');
     await db.execute('''
@@ -134,11 +137,14 @@ class AppDatabase {
       'activa': 'INTEGER NOT NULL DEFAULT 1',
       'notificar_whatsapp': 'INTEGER NOT NULL DEFAULT 0',
       'notificar_whatsapp_manual': 'INTEGER NOT NULL DEFAULT 0',
+      'notificar_sms': 'INTEGER NOT NULL DEFAULT 0',
+      'notificar_sms_manual': 'INTEGER NOT NULL DEFAULT 0',
       'eliminada': 'INTEGER NOT NULL DEFAULT 0',
     });
     await _ensureColumns(db, 'servicios', const {
       'nombre_normalizado': "TEXT NOT NULL DEFAULT ''",
       'activo': 'INTEGER NOT NULL DEFAULT 1',
+      'eliminado': 'INTEGER NOT NULL DEFAULT 0',
     });
     await _ensureColumns(db, 'citas', const {
       'nota': 'TEXT',
@@ -226,7 +232,8 @@ class AppDatabase {
   }
 
   Future<int> saveClient({int? id, required String nombre, String? telefono, String codigoPais = '+53', String? telefonoLocal, String? nota,
-      bool activa = true, bool notificarWhatsapp = false, bool notificarWhatsappManual = false}) async {
+      bool activa = true, bool notificarWhatsapp = false, bool notificarWhatsappManual = false,
+      bool notificarSms = false, bool notificarSmsManual = false}) async {
     final db = await database;
     final phone = (telefono == null || telefono.trim().isEmpty) ? null : telefono.trim();
     final data = <String, Object?>{
@@ -240,6 +247,8 @@ class AppDatabase {
       'activa': activa ? 1 : 0,
       'notificar_whatsapp': (phone == null || !notificarWhatsapp) ? 0 : 1,
       'notificar_whatsapp_manual': (phone == null || !notificarWhatsappManual) ? 0 : 1,
+      'notificar_sms': (phone == null || !notificarSms) ? 0 : 1,
+      'notificar_sms_manual': (phone == null || !notificarSmsManual) ? 0 : 1,
     };
     if (id == null) {
       data['fecha_registro'] = _sqlDate(DateTime.now());
@@ -282,6 +291,13 @@ class AppDatabase {
     );
   }
 
+  Future<void> setClientSmsEnabled(int id, bool enabled) async {
+    final db = await database;
+    await db.update('clientas', {'notificar_sms': enabled ? 1 : 0, 'notificar_sms_manual': 1},
+      where: enabled ? 'id = ? AND telefono IS NOT NULL AND telefono != ? AND eliminada = 0' : 'id = ? AND eliminada = 0',
+      whereArgs: enabled ? [id, ''] : [id]);
+  }
+
   Future<void> hideClient(int id) async {
     final db = await database;
     await db.update('clientas', {'eliminada': 1}, where: 'id = ?', whereArgs: [id]);
@@ -309,32 +325,29 @@ class AppDatabase {
   Future<List<Service>> getServices({bool activeOnly = false}) async {
     final db = await database;
     final rows = await db.query('servicios',
-        where: activeOnly ? 'activo = 1' : null,
+        where: activeOnly ? 'activo = 1 AND eliminado = 0' : 'eliminado = 0',
         orderBy: 'nombre_normalizado COLLATE NOCASE ASC, nombre COLLATE NOCASE ASC');
     return rows.map(Service.fromRow).toList();
   }
 
   Future<Service?> getService(int id) async {
     final db = await database;
-    final rows = await db.query('servicios', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await db.query('servicios', where: 'id = ? AND eliminado = 0', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : Service.fromRow(rows.first);
   }
 
   Future<bool> hasActiveServices() async {
     final db = await database;
-    final rows = await db.query('servicios', columns: ['id'], where: 'activo = 1', limit: 1);
+    final rows = await db.query('servicios', columns: ['id'], where: 'activo = 1 AND eliminado = 0', limit: 1);
     return rows.isNotEmpty;
   }
 
-  Future<int> saveService({int? id, required String nombre, required double precio}) async {
+  Future<int> saveService({int? id, required String nombre, required double precio, bool? activo}) async {
     final db = await database;
-    final data = <String, Object?>{
-      'nombre': nombre.trim(),
-      'nombre_normalizado': normalizeSearch(nombre),
-      'precio': precio,
-    };
+    final data = <String, Object?>{'nombre': nombre.trim(), 'nombre_normalizado': normalizeSearch(nombre), 'precio': precio};
+    if (activo != null) data['activo'] = activo ? 1 : 0;
     if (id == null) return db.insert('servicios', data);
-    await db.update('servicios', data, where: 'id = ?', whereArgs: [id]);
+    await db.update('servicios', data, where: 'id = ? AND eliminado = 0', whereArgs: [id]);
     return id;
   }
 
@@ -348,7 +361,34 @@ class AppDatabase {
 
   Future<void> setServiceActive(int id, bool active) async {
     final db = await database;
-    await db.update('servicios', {'activo': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+    await db.update('servicios', {'activo': active ? 1 : 0}, where: 'id = ? AND eliminado = 0', whereArgs: [id]);
+  }
+
+  /// Comprueba referencias en citas programadas, pendientes, cerradas e históricas.
+  Future<bool> serviceHasAppointments(int id) async {
+    final db = await database;
+    final count = Sqflite.firstIntValue(await db.rawQuery(
+      'SELECT COUNT(*) FROM cita_servicios cs JOIN citas c ON c.id = cs.cita_id WHERE cs.servicio_id = ?', [id])) ?? 0;
+    return count > 0;
+  }
+
+  Future<void> hideService(int id) async {
+    final db = await database;
+    await db.update('servicios', {'eliminado': 1}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> restoreService(int id) async {
+    final db = await database;
+    await db.update('servicios', {'eliminado': 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> finalizeServiceDelete(int id) async {
+    final db = await database;
+    if (await serviceHasAppointments(id)) {
+      await db.update('servicios', {'eliminado': 0, 'activo': 0}, where: 'id = ?', whereArgs: [id]);
+      return;
+    }
+    await db.delete('servicios', where: 'id = ? AND eliminado = 1', whereArgs: [id]);
   }
 
   // ---------------------------------------------------------------------------
@@ -551,6 +591,10 @@ class AppDatabase {
     final hiddenClients = await db.query('clientas', columns: ['id'], where: 'eliminada = 1');
     for (final client in hiddenClients) {
       await finalizeClientDelete(client['id'] as int);
+    }
+    final hiddenServices = await db.query('servicios', columns: ['id'], where: 'eliminado = 1');
+    for (final service in hiddenServices) {
+      await finalizeServiceDelete(service['id'] as int);
     }
   }
 

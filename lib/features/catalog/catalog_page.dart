@@ -35,6 +35,7 @@ class CatalogPage extends StatelessWidget {
       itemBuilder: (_, index) {
         final service = list[index];
         return ListTile(
+          onLongPress: () => service.active ? controller.deactivateService(service) : controller.reactivateService(service),
           contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           leading: CircleAvatar(backgroundColor: accent.withValues(alpha: 0.12), foregroundColor: accent, child: const Icon(Icons.spa_rounded)),
           title: Text(service.name, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -42,9 +43,8 @@ class CatalogPage extends StatelessWidget {
           trailing: Wrap(spacing: 0, children: [
             IconButton(tooltip: 'Editar', onPressed: () => controller.openServiceForm(service: service), icon: const Icon(Icons.edit_outlined)),
             if (inactiveList)
-              IconButton(tooltip: 'Reactivar', onPressed: () => controller.reactivateService(service), icon: Icon(Icons.restore_rounded, color: accent))
-            else
-              IconButton(tooltip: 'Eliminar', onPressed: () => controller.deleteService(service), icon: const Icon(Icons.delete_outline_rounded, color: Colors.red)),
+              IconButton(tooltip: 'Reactivar', onPressed: () => controller.reactivateService(service), icon: Icon(Icons.restore_rounded, color: accent)),
+            IconButton(tooltip: 'Eliminar', onPressed: () => controller.deleteService(service), icon: const Icon(Icons.delete_outline_rounded, color: Colors.red)),
           ]),
         );
       },

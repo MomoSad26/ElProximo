@@ -53,7 +53,7 @@ class DashboardShell extends StatefulWidget {
 class _DashboardShellState extends State<DashboardShell> implements ShellController {
   final AppDatabase _db = AppDatabase.instance;
   final List<PanelRoute> _stack = [];
-  PanelRoute _route = PanelRoute(PanelKind.coins);
+  PanelRoute _route = PanelRoute(PanelKind.section, section: AppSection.inicio);
   PanelRoute? _outgoingRoute;
   Timer? _outgoingTimer;
   Map<String, String> _settings = {};
@@ -221,7 +221,15 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
   }
 
   @override
-  void openSection(AppSection section) => push(PanelRoute(PanelKind.section, section: section));
+  void openSection(AppSection section) {
+    if (_route.kind == PanelKind.section && _route.section == section && !_route.fromAppointmentForm) return;
+    _outgoingTimer?.cancel();
+    setState(() {
+      _stack.clear();
+      _outgoingRoute = null;
+      _route = PanelRoute(PanelKind.section, section: section);
+    });
+  }
 
   @override
   void openAppointmentForm({int? id, int? clientId, DateTime? date, bool reprogram = false}) =>
@@ -328,21 +336,74 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
 
   @override
   Future<void> deleteService(Service service) async {
-    final yes = await _confirm(title: 'Eliminar servicio', message: '¿Deseas desactivar “${service.name}”? No aparecerá en citas nuevas; el historial se conservará.');
+    final used = await _db.serviceHasAppointments(service.id);
+    if (used) {
+      if (!service.active) {
+        _showMessage('Este servicio está usado en citas y ya está en Inactivos. No se puede eliminar.');
+        return;
+      }
+      final move = await _confirm(
+        title: 'No se puede eliminar el servicio',
+        message: 'Este servicio está usado en citas. No se puede eliminar. Puedes moverlo a Inactivos para que no aparezca en nuevas citas.',
+        noText: 'Cancelar',
+        yesText: 'Mover a Inactivos',
+      );
+      if (!move) return;
+      await _db.setServiceActive(service.id, false);
+      await _scheduleUndo(
+        label: 'Servicio movido a Inactivos',
+        restore: () => _db.setServiceActive(service.id, true),
+        finalize: () async {},
+      );
+      await refresh();
+      return;
+    }
+    final yes = await _confirm(
+      title: 'Eliminar servicio',
+      message: '¿Deseas eliminar definitivamente “${service.name}”? Podrás deshacerlo durante 5 segundos.',
+      yesText: 'Aceptar',
+      noText: 'Cancelar',
+    );
     if (!yes) return;
-    await _db.setServiceActive(service.id, false);
+    await _db.hideService(service.id);
     await _scheduleUndo(
-      label: 'Servicio desactivado',
-      restore: () => _db.setServiceActive(service.id, service.active),
-      finalize: () async {},
+      label: 'Servicio eliminado',
+      restore: () => _db.restoreService(service.id),
+      finalize: () => _db.finalizeServiceDelete(service.id),
     );
     await refresh();
   }
 
   @override
+  Future<void> deactivateService(Service service) async {
+    await changeServiceActive(service, service.active, false);
+  }
+
+  @override
   Future<void> reactivateService(Service service) async {
-    await _db.setServiceActive(service.id, true);
+    await changeServiceActive(service, service.active, true);
+  }
+
+  @override
+  Future<bool> changeServiceActive(Service service, bool previousValue, bool active) async {
+    if (previousValue == active) return true;
+    final confirmed = await _confirm(
+      title: active ? 'Reactivar servicio' : 'Mover a Inactivos',
+      message: active
+          ? '¿Deseas reactivar “${service.name}”? Volverá a aparecer al crear nuevas citas. Podrás deshacerlo durante 5 segundos.'
+          : '¿Deseas mover “${service.name}” a Inactivos? No aparecerá al crear nuevas citas. Podrás deshacerlo durante 5 segundos.',
+      yesText: active ? 'Reactivar' : 'Aceptar',
+      noText: 'Cancelar',
+    );
+    if (!confirmed) return false;
+    await _db.setServiceActive(service.id, active);
+    await _scheduleUndo(
+      label: active ? 'Servicio reactivado' : 'Servicio movido a Inactivos',
+      restore: () => _db.setServiceActive(service.id, previousValue),
+      finalize: () async {},
+    );
     await refresh();
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -356,7 +417,14 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
   }
 
   @override
-  Future<void> prepareAppointmentMessage(int id, {bool askToAddPhone = true}) async {
+  Future<void> prepareAppointmentMessage(int id, {bool askToAddPhone = true}) =>
+      _prepareAppointmentMessage(id, channel: 'whatsapp', askToAddPhone: askToAddPhone);
+
+  @override
+  Future<void> prepareAppointmentSmsMessage(int id, {bool askToAddPhone = true}) =>
+      _prepareAppointmentMessage(id, channel: 'sms', askToAddPhone: askToAddPhone);
+
+  Future<void> _prepareAppointmentMessage(int id, {required String channel, bool askToAddPhone = true}) async {
     final appointment = await _db.getAppointment(id);
     if (appointment == null) return;
     final client = await _db.getClient(appointment.clientId);
@@ -369,30 +437,48 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
       }
       final addPhone = await _confirm(
         title: 'Falta el número de contacto',
-        message: 'Esta clienta no tiene número de WhatsApp. ¿Deseas agregar número de contacto?',
+        message: 'Esta clienta no tiene teléfono. ¿Deseas agregar número de contacto?',
         yesText: 'Sí',
         noText: 'No',
       );
       if (addPhone) {
-        push(PanelRoute(PanelKind.clientForm, entityId: client.id, resumeWhatsappAppointmentId: id));
+        push(PanelRoute(
+          PanelKind.clientForm,
+          entityId: client.id,
+          resumeWhatsappAppointmentId: channel == 'whatsapp' ? id : null,
+          resumeSmsAppointmentId: channel == 'sms' ? id : null,
+        ));
       }
       return;
     }
 
-    if (client.whatsappManuallyDisabled) {
+    final enabled = channel == 'sms' ? client.smsEnabled : client.whatsappEnabled;
+    final manuallyDisabled = channel == 'sms' ? client.smsManuallyDisabled : client.whatsappManuallyDisabled;
+    if (!enabled && manuallyDisabled) {
+      final channelName = channel == 'sms' ? 'SMS' : 'WhatsApp';
       final enableNotifications = await _confirm(
         title: 'Notificaciones desactivadas',
-        message: 'Notificaciones desactivadas para esta clienta. ¿Deseas activarlas?',
+        message: 'La notificación por $channelName está desactivada para esta clienta. ¿Deseas activarla?',
         yesText: 'Activar',
         noText: 'No, gracias',
       );
       if (!enableNotifications) return;
-      await _db.setClientWhatsAppEnabled(client.id, true);
+      if (channel == 'sms') {
+        await _db.setClientSmsEnabled(client.id, true);
+      } else {
+        await _db.setClientWhatsAppEnabled(client.id, true);
+      }
       await refresh();
     }
     final date = appointment.dateTime;
     final message = 'Hola ${client.name}, recuerde que ${relativeAppointmentDate(date, DateTime.now())} tiene cita conmigo a las ${formatTime(date)}. Por favor, si se le presenta algún problema me avisa con antelación. Gracias.';
-    push(PanelRoute(PanelKind.whatsappPreview, message: message, phone: phone, title: 'Notificación de cita'));
+    push(PanelRoute(
+      PanelKind.whatsappPreview,
+      message: message,
+      phone: phone,
+      title: channel == 'sms' ? 'Notificación por SMS' : 'Notificación de cita',
+      messageChannel: channel,
+    ));
   }
 
   @override
@@ -403,6 +489,16 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
       return;
     }
     await prepareAppointmentMessage(upcoming.id);
+  }
+
+  @override
+  Future<void> prepareClientSmsMessage(int clientId) async {
+    final upcoming = await _db.getNextScheduledAppointment(clientId, DateTime.now());
+    if (upcoming == null) {
+      _showMessage('Esta clienta no tiene una cita futura programada. Agenda una cita primero.');
+      return;
+    }
+    await prepareAppointmentSmsMessage(upcoming.id);
   }
 
   @override
@@ -451,22 +547,10 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
           onDataReplaced: onDataReplaced,
         ),
     };
+    // Las secciones principales viven bajo la barra de navegación; los subflujos
+    // conservan su botón Volver propio.
     if (route.fromAppointmentForm) return content;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: goBack,
-            icon: const Icon(Icons.arrow_back_rounded, size: 18),
-            label: const Text('Volver'),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Expanded(child: content),
-      ],
-    );
+    return content;
   }
 
   Widget _renderPanelFor(PanelRoute route) {
@@ -494,6 +578,8 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
             goBack();
             final resumeId = route.resumeWhatsappAppointmentId;
             if (resumeId != null) await prepareAppointmentMessage(resumeId, askToAddPhone: false);
+            final resumeSmsId = route.resumeSmsAppointmentId;
+            if (resumeSmsId != null) await prepareAppointmentSmsMessage(resumeSmsId, askToAddPhone: false);
           },
         );
       case PanelKind.appointmentDetail:
@@ -529,6 +615,8 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
           db: _db,
           serviceId: route.entityId,
           onBack: goBack,
+          onActiveChanged: (service, previousValue, active) =>
+              changeServiceActive(service, previousValue, active),
           onSaved: () async {
             await refresh();
             goBack();
@@ -541,9 +629,30 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
           initialText: route.message!,
           phone: route.phone,
           title: route.title ?? 'Mensaje de WhatsApp',
+          channel: route.messageChannel,
           onBack: goBack,
         );
     }
+  }
+
+  Widget _bottomNavigationBar() {
+    final current = _route.section ?? AppSection.inicio;
+    return BottomNavigationBar(
+      key: const ValueKey('main-bottom-navigation'),
+      currentIndex: AppSection.values.indexOf(current),
+      type: BottomNavigationBarType.fixed,
+      backgroundColor: AppColors.surface,
+      selectedItemColor: accent,
+      unselectedItemColor: AppColors.secondaryText,
+      selectedFontSize: 10,
+      unselectedFontSize: 10,
+      iconSize: 20,
+      onTap: (index) => openSection(AppSection.values[index]),
+      items: [
+        for (final section in AppSection.values)
+          BottomNavigationBarItem(icon: Icon(section.icon, key: ValueKey('menu-${section.label}')), label: section.label),
+      ],
+    );
   }
 
   Widget _undoBar() => Positioned(
@@ -656,6 +765,9 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
           ),
         ),
       ),
+      bottomNavigationBar: _route.kind == PanelKind.section && !_route.fromAppointmentForm
+          ? _bottomNavigationBar()
+          : null,
     );
   }
 }

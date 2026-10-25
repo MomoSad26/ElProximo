@@ -25,6 +25,8 @@ class _ClientFormPageState extends State<ClientFormPage> {
   bool _active = true;
   bool _notifyWhatsapp = false;
   bool _notifyWhatsappManuallySet = false;
+  bool _notifySms = false;
+  bool _notifySmsManuallySet = false;
   bool _phoneWasPresent = false;
   bool _loading = true;
   bool _saving = false;
@@ -45,6 +47,7 @@ class _ClientFormPageState extends State<ClientFormPage> {
       final hasSavedPhone = client.hasPhone;
       _phoneWasPresent = hasSavedPhone;
       _notifyWhatsappManuallySet = client.notifyWhatsappManual;
+      _notifySmsManuallySet = client.notifySmsManual;
       _countryCode.text = hasSavedPhone ? client.countryCode : '+53';
       _phone.text = client.localPhone ?? '';
       // Compatibility fallback in case a database created by an earlier build lacks split fields.
@@ -61,6 +64,7 @@ class _ClientFormPageState extends State<ClientFormPage> {
       _note.text = client.note ?? '';
       _active = client.active;
       _notifyWhatsapp = client.whatsappEnabled;
+      _notifySms = client.smsEnabled;
     }
     setState(() => _loading = false);
   }
@@ -99,6 +103,8 @@ class _ClientFormPageState extends State<ClientFormPage> {
         activa: _active,
         notificarWhatsapp: _notifyWhatsapp,
         notificarWhatsappManual: _notifyWhatsappManuallySet,
+        notificarSms: _notifySms,
+        notificarSmsManual: _notifySmsManuallySet,
       );
       await widget.onSave(id);
     } catch (error) {
@@ -159,14 +165,18 @@ class _ClientFormPageState extends State<ClientFormPage> {
                   : null,
             )),
             const SizedBox(width: 8),
-            Expanded(child: TextFormField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Número de teléfono', hintText: '5 1234567'), onChanged: (value) => setState(() {
+            Expanded(child: TextFormField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(hintText: 'Número de teléfono'), onChanged: (value) => setState(() {
               final hasPhone = value.trim().isNotEmpty;
               if (!hasPhone) {
                 _notifyWhatsapp = false;
                 _notifyWhatsappManuallySet = false;
+                _notifySms = false;
+                _notifySmsManuallySet = false;
               } else if (!_phoneWasPresent) {
                 _notifyWhatsapp = true;
                 _notifyWhatsappManuallySet = false;
+                _notifySms = true;
+                _notifySmsManuallySet = false;
               }
               _phoneWasPresent = hasPhone;
             }))),
@@ -176,10 +186,28 @@ class _ClientFormPageState extends State<ClientFormPage> {
           const SizedBox(height: 12),
           if (_client != null) _detailLineLocal(Icons.event_available_rounded, 'Fecha de registro', formatDateLong(_client!.registeredAt)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Clienta activa'), subtitle: const Text('Las archivadas no aparecen en la lista ni al crear citas; su historial se conserva.'), value: _active, onChanged: (value) => setState(() => _active = value)),
-          if (_phone.text.trim().isNotEmpty) SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Notificar por WhatsApp'), subtitle: const Text('La app prepara el mensaje; el envío se confirma en WhatsApp.'), value: _notifyWhatsapp, onChanged: (value) => setState(() {
+          if (_phone.text.trim().isNotEmpty) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Notificar por WhatsApp'),
+              subtitle: const Text('La app prepara el mensaje; el envío se confirma en WhatsApp.'),
+              value: _notifyWhatsapp,
+              onChanged: (value) => setState(() {
                 _notifyWhatsapp = value;
                 _notifyWhatsappManuallySet = true;
-              })),
+              }),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Notificar por SMS'),
+              subtitle: const Text('La app abre la aplicación de mensajes con el texto preparado.'),
+              value: _notifySms,
+              onChanged: (value) => setState(() {
+                _notifySms = value;
+                _notifySmsManuallySet = true;
+              }),
+            ),
+          ],
           const SizedBox(height: 12),
           FilledButton.icon(onPressed: _saving ? null : _submit, icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded), label: Text(_saving ? 'Guardando…' : 'Guardar clienta')),
         ]),

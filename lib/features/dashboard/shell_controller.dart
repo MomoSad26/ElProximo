@@ -25,10 +25,14 @@ abstract interface class ShellController {
   Future<void> changeAppointmentStatus(int id, AppointmentStatus status);
   Future<void> deleteClient(int id);
   Future<void> deleteService(Service service);
+  Future<void> deactivateService(Service service);
   Future<void> reactivateService(Service service);
+  Future<bool> changeServiceActive(Service service, bool previousValue, bool active);
 
   Future<void> prepareAppointmentMessage(int id, {bool askToAddPhone = true});
+  Future<void> prepareAppointmentSmsMessage(int id, {bool askToAddPhone = true});
   Future<void> prepareClientMessage(int clientId);
+  Future<void> prepareClientSmsMessage(int clientId);
   Future<void> prepareCatalogMessage({bool openWhatsApp = false});
   Future<void> callPhone(String phone);
 

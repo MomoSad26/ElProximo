@@ -11,6 +11,8 @@ class Client {
     this.active = true,
     this.notifyWhatsapp = false,
     this.notifyWhatsappManual = false,
+    this.notifySms = false,
+    this.notifySmsManual = false,
   });
 
   factory Client.fromRow(Map<String, Object?> row) => Client(
@@ -24,6 +26,8 @@ class Client {
         active: (row['activa'] as int? ?? 1) == 1,
         notifyWhatsapp: (row['notificar_whatsapp'] as int? ?? 0) == 1,
         notifyWhatsappManual: (row['notificar_whatsapp_manual'] as int? ?? 0) == 1,
+        notifySms: (row['notificar_sms'] as int? ?? 0) == 1,
+        notifySmsManual: (row['notificar_sms_manual'] as int? ?? 0) == 1,
       );
 
   final int id;
@@ -36,6 +40,8 @@ class Client {
   final bool active;
   final bool notifyWhatsapp;
   final bool notifyWhatsappManual;
+  final bool notifySms;
+  final bool notifySmsManual;
 
   bool get hasPhone => phone?.trim().isNotEmpty == true;
 
@@ -44,6 +50,8 @@ class Client {
 
   /// WhatsApp fue desactivado explícitamente por la dueña.
   bool get whatsappManuallyDisabled => notifyWhatsappManual && !notifyWhatsapp;
+  bool get smsEnabled => hasPhone && (!notifySmsManual || notifySms);
+  bool get smsManuallyDisabled => notifySmsManual && !notifySms;
 
   String get initial => name.trim().isEmpty ? '?' : name.trim().substring(0, 1).toUpperCase();
 

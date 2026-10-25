@@ -60,6 +60,53 @@ void main() {
     // Saving used to fail on old databases because codigo_pais / telefono_local did not exist.
     final id = await db.saveClient(nombre: 'Lía', telefono: '+5355550000', codigoPais: '+53', telefonoLocal: '55550000', notificarWhatsappManual: true);
     expect((await db.getClient(id))?.localPhone, '55550000');
+    expect((await db.getClient(id))?.smsEnabled, isTrue);
+  });
+
+  test('SMS: preferencias independientes, persistentes y activas por defecto con teléfono', () async {
+    final id = await db.saveClient(nombre: 'Marta', telefono: '+5355512345');
+    var client = await db.getClient(id);
+    expect(client?.whatsappEnabled, isTrue);
+    expect(client?.smsEnabled, isTrue);
+
+    await db.saveClient(
+      id: id,
+      nombre: 'Marta',
+      telefono: '+5355512345',
+      notificarWhatsapp: true,
+      notificarWhatsappManual: false,
+      notificarSms: false,
+      notificarSmsManual: true,
+    );
+    client = await db.getClient(id);
+    expect(client?.whatsappEnabled, isTrue);
+    expect(client?.smsEnabled, isFalse);
+    expect(client?.smsManuallyDisabled, isTrue);
+
+    await db.saveClient(id: id, nombre: 'Marta', telefono: null);
+    client = await db.getClient(id);
+    expect(client?.smsEnabled, isFalse);
+    await db.saveClient(id: id, nombre: 'Marta', telefono: '+5355512345');
+    client = await db.getClient(id);
+    expect(client?.smsEnabled, isTrue, reason: 'al agregar teléfono de nuevo ambos canales vuelven al valor predeterminado');
+  });
+
+  test('servicio: el borrado real se bloquea con citas y los no usados se pueden borrar', () async {
+    final clientId = await db.saveClient(nombre: 'Laura');
+    final used = await db.saveService(nombre: 'Gel', precio: 20);
+    final unused = await db.saveService(nombre: 'Pedicura', precio: 15);
+    await db.saveAppointment(clientId: clientId, dateTime: DateTime(2030, 2, 1, 10), serviceIds: [used], total: 20);
+
+    expect(await db.serviceHasAppointments(used), isTrue);
+    expect(await db.serviceHasAppointments(unused), isFalse);
+
+    await db.hideService(unused);
+    await db.finalizeServiceDelete(unused);
+    expect(await db.getService(unused), isNull);
+    await db.hideService(used);
+    await db.finalizeServiceDelete(used);
+    expect((await db.getService(used))?.active, isFalse);
+    expect(await db.serviceHasAppointments(used), isTrue);
   });
 
   test('teléfono duplicado: compara solo dígitos e ignora la propia ficha', () async {

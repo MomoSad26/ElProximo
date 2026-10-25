@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.5.0 — Catálogo seguro, notificaciones SMS y navegación fija
+
+- El catálogo permite mantener servicios activos e inactivos; una pulsación larga (500 ms) mueve un servicio activo a Inactivos o reactiva uno inactivo, con confirmación y Deshacer durante cinco segundos.
+- Eliminar servicio realiza un borrado definitivo al terminar la ventana de Deshacer. Si está asociado a cualquier cita (programada, pendiente o historial), se bloquea el borrado y se ofrece moverlo a Inactivos. El estado también puede cambiarse desde Editar servicio.
+- La ficha de clienta guarda por separado «Notificar por WhatsApp» y «Notificar por SMS». Con teléfono, ambos empiezan activados; la elección manual se conserva. Sin teléfono, los controles se ocultan y se restauran como activados al agregar uno.
+- El SMS abre la aplicación nativa con el mismo texto editable que WhatsApp. El código de país sigue siendo editable y empieza en +53; el número queda vacío con el placeholder «Número de teléfono».
+- Inicio muestra el icono de la app junto al nombre del negocio, mantiene solo Agregar cita y Agregar clienta como accesos rápidos y combina el resumen semanal con los ingresos.
+- La navegación principal queda en una barra inferior fija de seis secciones. La migración SQLite agrega preferencias SMS y la marca interna para el borrado reversible de servicios, sin cambiar el identificador Android ni el mecanismo de firma.
+
+
 ## 1.4.1 — Selector de hora más grande
 
 - El selector de hora («2:31 PM») usa letra de 30 px y cada parte (hora, minutos, AM/PM) es un botón propio de al menos 64×64 dp, con fondo y borde para distinguirlos.

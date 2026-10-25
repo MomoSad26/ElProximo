@@ -24,6 +24,15 @@ class WhatsAppService {
     return false;
   }
 
+  static Future<bool> openSms({required String phone, required String message}) async {
+    final uri = Uri(scheme: 'sms', path: phone.trim(), queryParameters: {'body': message});
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> callPhone(String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
     try {

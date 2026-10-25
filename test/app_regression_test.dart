@@ -103,7 +103,7 @@ void main() {
     expect((await db.getClient(clientId))?.name, 'María');
   });
 
-  testWidgets('Inicio muestra citas compactas, cuatro accesos y no muestra los bloques eliminados', (tester) async {
+  testWidgets('Inicio muestra citas compactas y solo dos accesos rápidos', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const ManiGestApp(enableOverdueTimer: false));
@@ -133,7 +133,7 @@ void main() {
     expect(find.text('Agregar cita'), findsOneWidget);
     expect(find.text('Agregar clienta'), findsOneWidget);
     expect(find.text('Citas'), findsOneWidget);
-    expect(find.text('Compartir catálogo'), findsOneWidget);
+    expect(find.text('Compartir catálogo'), findsNothing);
     expect(find.text('Resumen semanal'), findsOneWidget);
     expect(find.text('Próxima cita'), findsNothing);
     expect(find.textContaining('pendiente de cerrar'), findsNothing);
@@ -142,7 +142,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('navegación: la pantalla de monedas abre un menú y Volver regresa a la raíz', (tester) async {
+  testWidgets('navegación: la barra inferior mantiene seis secciones y cambia de pantalla', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -165,19 +165,27 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('menu-Clientes')));
     for (var attempt = 0;
-        attempt < 20 && find.text('Volver').evaluate().isEmpty;
+        attempt < 20 && find.text('Buscar por nombre o teléfono').evaluate().isEmpty;
         attempt++) {
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(find.text('Volver'), findsOneWidget);
+    expect(find.text('Buscar por nombre o teléfono'), findsOneWidget);
+    expect(find.text('Volver'), findsNothing);
 
-    await tester.tap(find.text('Volver'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const ValueKey('menu-Clientes')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('menu-Inicio')));
+    for (var attempt = 0;
+        attempt < 20 && find.text('Accesos rápidos').evaluate().isEmpty;
+        attempt++) {
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Accesos rápidos'), findsOneWidget);
+    expect(find.byKey(const ValueKey('main-bottom-navigation')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

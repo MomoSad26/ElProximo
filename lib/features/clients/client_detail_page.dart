@@ -67,7 +67,28 @@ class ClientDetailPage extends StatelessWidget {
               DetailLine(icon: Icons.phone_rounded, label: 'Teléfono', value: client.hasPhone ? client.phone! : 'Sin teléfono'),
               DetailLine(icon: Icons.notes_rounded, label: 'Nota', value: client.note?.isNotEmpty == true ? client.note! : 'Sin notas'),
               DetailLine(icon: Icons.event_available_rounded, label: 'Fecha de registro', value: formatDateLong(client.registeredAt)),
-              DetailLine(icon: Icons.notifications_active_outlined, label: 'Notificar por WhatsApp', value: client.whatsappEnabled ? 'Sí' : 'No'),
+              if (client.hasPhone) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Notificar por WhatsApp'),
+                  value: client.whatsappEnabled,
+                  onChanged: (value) async {
+                    await db.setClientWhatsAppEnabled(client.id, value);
+                    await controller.refresh();
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Notificar por SMS'),
+                  value: client.smsEnabled,
+                  onChanged: (value) async {
+                    await db.setClientSmsEnabled(client.id, value);
+                    await controller.refresh();
+                  },
+                ),
+              ] else
+                const Text('Agrega un teléfono para activar las notificaciones por WhatsApp o SMS.',
+                    style: TextStyle(color: AppColors.secondaryText, fontSize: 12)),
               if (!client.active) ...[
                 const SizedBox(height: 6),
                 const Text('Archivada: no aparece en la lista ni al crear citas. Actívala desde Editar para volver a usarla.',
@@ -83,12 +104,13 @@ class ClientDetailPage extends StatelessWidget {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (client.active) primaryButton('Agendar cita', () => controller.openAppointmentForm(clientId: client.id)),
                 OutlinedButton.icon(onPressed: () => controller.prepareClientMessage(client.id), icon: const Icon(Icons.chat_rounded), label: const Text('Notificar por WhatsApp')),
+                OutlinedButton.icon(onPressed: () => controller.prepareClientSmsMessage(client.id), icon: const Icon(Icons.sms_outlined), label: const Text('Notificar por SMS')),
                 OutlinedButton.icon(onPressed: () => controller.openClientForm(client: client), icon: const Icon(Icons.edit_outlined), label: const Text('Editar')),
               ]),
-              if (!client.whatsappEnabled) ...[
+              if ((!client.whatsappEnabled || !client.smsEnabled) && client.hasPhone) ...[
                 const SizedBox(height: 8),
-                Text(!client.hasPhone ? 'Agrega un teléfono para preparar mensajes.' : 'Las notificaciones están desactivadas para esta clienta.',
-                    style: const TextStyle(color: AppColors.secondaryText, fontSize: 12)),
+                const Text('Un canal de notificación puede estar desactivado; se solicitará confirmación si intentas usarlo.',
+                    style: TextStyle(color: AppColors.secondaryText, fontSize: 12)),
               ],
             ])),
             const SizedBox(height: 12),
