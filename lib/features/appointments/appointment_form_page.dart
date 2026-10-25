@@ -395,15 +395,13 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
         child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
           _clientSelector(),
           const SizedBox(height: 8),
-          LayoutBuilder(builder: (context, constraints) {
-            final dateButton = OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_rounded), label: Text(_selectedDate == null ? 'Elegir fecha *' : formatDateCompact(_selectedDate!)));
-            final timeButton = TwelveHourTimePickerField(
-              value: _selectedTime ?? TimeOfDay.now(),
-              onChanged: (selected) => setState(() => _selectedTime = selected),
-            );
-            if (constraints.maxWidth < 360) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [dateButton, const SizedBox(height: 8), timeButton]);
-            return Row(children: [Expanded(child: dateButton), const SizedBox(width: 8), Expanded(child: timeButton)]);
-          }),
+          // Date above time, each at full width, so the time parts keep their large touch targets.
+          OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_rounded), label: Text(_selectedDate == null ? 'Elegir fecha *' : formatDateCompact(_selectedDate!))),
+          const SizedBox(height: 12),
+          TwelveHourTimePickerField(
+            value: _selectedTime ?? TimeOfDay.now(),
+            onChanged: (selected) => setState(() => _selectedTime = selected),
+          ),
           const SizedBox(height: 18),
           const Text('Servicios *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           const SizedBox(height: 6),
