@@ -36,6 +36,11 @@ class AppointmentDetailPage extends StatelessWidget {
         icon: const Icon(Icons.chat_rounded),
         label: const Text('Notificar por WhatsApp'),
       ));
+      actions.add(OutlinedButton.icon(
+        onPressed: () => controller.prepareAppointmentSmsMessage(id),
+        icon: const Icon(Icons.sms_outlined),
+        label: const Text('Notificar por SMS'),
+      ));
     }
     if (status.isOpen && phone.isNotEmpty) {
       actions.add(OutlinedButton.icon(
