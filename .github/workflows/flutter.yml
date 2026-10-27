@@ -156,6 +156,18 @@ jobs:
             throw "Flutter no generó el proyecto de escritorio de Windows."
           }
 
+          # flutter create puede añadir el test de plantilla test/widget_test.dart,
+          # que referencia MyApp y no pertenece a esta aplicación (ManiGestApp).
+          # Solo se elimina cuando no está versionado: así se preservan pruebas propias.
+          $trackedTest = git ls-files --error-unmatch -- test/widget_test.dart 2>$null
+          if ($LASTEXITCODE -ne 0 -and (Test-Path "test/widget_test.dart")) {
+            $generatedTest = Get-Content "test/widget_test.dart" -Raw
+            if ($generatedTest -match "MyApp") {
+              Remove-Item "test/widget_test.dart" -Force
+              Write-Host "Se eliminó el test de plantilla generado por flutter create."
+            }
+          }
+
       - name: Instalar dependencias
         run: flutter pub get
 
