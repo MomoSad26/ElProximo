@@ -159,8 +159,10 @@ jobs:
           # flutter create puede añadir el test de plantilla test/widget_test.dart,
           # que referencia MyApp y no pertenece a esta aplicación (ManiGestApp).
           # Solo se elimina cuando no está versionado: así se preservan pruebas propias.
-          $trackedTest = git ls-files --error-unmatch -- test/widget_test.dart 2>$null
-          if ($LASTEXITCODE -ne 0 -and (Test-Path "test/widget_test.dart")) {
+          # git ls-files sin --error-unmatch devuelve una lista vacía y exit code 0
+          # cuando el archivo no está versionado, evitando dejar $LASTEXITCODE=1 en pwsh.
+          $trackedTest = git ls-files -- test/widget_test.dart
+          if ([string]::IsNullOrWhiteSpace(($trackedTest -join "")) -and (Test-Path "test/widget_test.dart")) {
             $generatedTest = Get-Content "test/widget_test.dart" -Raw
             if ($generatedTest -match "MyApp") {
               Remove-Item "test/widget_test.dart" -Force
