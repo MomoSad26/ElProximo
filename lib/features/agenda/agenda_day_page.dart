@@ -19,13 +19,22 @@ class AgendaDayPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final start = DateTime(day.year, day.month, day.day);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final isPast = start.isBefore(today);
     final end = DateTime(day.year, day.month, day.day + 1);
     return DataLoader<List<Appointment>>(
       load: () => db.getAppointmentsBetween(start, end),
       reloadKey: dataVersion,
       builder: (context, appointments) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        PageHeader(formatDateLong(day), onBack: controller.goBack,
-            trailing: primaryButton('Agregar cita', () => controller.openAppointmentForm(date: start))),
+        PageHeader(
+          formatDateLong(day),
+          onBack: controller.goBack,
+          // El histórico sigue visible, pero nunca se crean citas en días pasados.
+          trailing: isPast
+              ? null
+              : primaryButton('Agregar cita', () => controller.openAppointmentForm(date: start)),
+        ),
         Expanded(child: appointments.isEmpty
             ? const EmptyState('No hay citas para este día')
             : ListView.separated(
