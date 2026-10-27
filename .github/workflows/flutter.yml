@@ -1,24 +1,16 @@
-name: Compilar APK Android
+name: Compilar Android y Windows
 
 on:
+  # Cada push a main genera los dos paquetes, sin depender de qué archivos cambiaron.
   push:
     branches: [main]
-    paths:
-      - 'lib/**'
-      - 'test/**'
-      - 'android/**'
-      - 'assets/icon/**'
-      - 'pubspec.yaml'
-      - 'pubspec.lock'
-      - 'analysis_options.yaml'
-      - '.github/workflows/flutter.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: manigest-android-${{ github.ref }}
+  group: manigest-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +26,6 @@ jobs:
         uses: flutter-actions/setup-flutter@v4
         with:
           channel: stable
-          # Versión fija: con "latest" una versión nueva de Flutter podía romper el build sin cambiar el código.
           version: 3.47.8
           cache: true
 
@@ -51,7 +42,6 @@ jobs:
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Analizar Dart
-        # Sin --no-fatal-*: cualquier aviso del analizador detiene la compilación.
         run: flutter analyze
 
       - name: Ejecutar pruebas
@@ -139,3 +129,58 @@ jobs:
               --notes "$NOTES" \
               --latest
           fi
+
+  build-windows:
+    name: Analizar, probar y compilar Windows
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Instalar Flutter
+        uses: flutter-actions/setup-flutter@v4
+        with:
+          channel: stable
+          version: 3.47.8
+          cache: true
+
+      - name: Habilitar escritorio y preparar el runner de Windows
+        shell: pwsh
+        run: |
+          flutter config --enable-windows-desktop
+          if (!(Test-Path "windows/CMakeLists.txt")) {
+            flutter create --platforms=windows --org com.example --no-pub .
+          }
+          if (!(Test-Path "windows/CMakeLists.txt")) {
+            throw "Flutter no generó el proyecto de escritorio de Windows."
+          }
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Analizar Dart
+        run: flutter analyze
+
+      - name: Ejecutar pruebas
+        run: flutter test
+
+      - name: Compilar ejecutable Windows
+        run: flutter build windows --release
+
+      - name: Empaquetar el ejecutable y sus dependencias
+        shell: pwsh
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          if (!(Test-Path $releaseDir)) {
+            throw "No se encontró la carpeta de salida: $releaseDir"
+          }
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "NailStudio-Windows.zip" -Force
+
+      - name: Publicar Windows como artefacto de Actions
+        uses: actions/upload-artifact@v6
+        with:
+          name: NailStudio-Windows
+          path: NailStudio-Windows.zip
+          if-no-files-found: error
+          retention-days: 30
