@@ -146,13 +146,10 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       }
     }
     // Evita que un borrador o una ruta antigua deje seleccionada una fecha pasada.
-    final candidateDate = date;
-    if (candidateDate != null) {
-      final normalizedDate = DateTime(candidateDate.year, candidateDate.month, candidateDate.day);
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      date = normalizedDate.isBefore(today) ? today : normalizedDate;
-    }
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+    final currentDate = DateTime.now();
+    final currentDay = DateTime(currentDate.year, currentDate.month, currentDate.day);
+    date = normalizedDate.isBefore(currentDay) ? currentDay : normalizedDate;
     final clients = await _loadClients(clientId);
     if (!mounted) return;
     setState(() {
