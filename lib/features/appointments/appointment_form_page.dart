@@ -97,7 +97,11 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   Future<void> _load() async {
     final services = await widget.db.getServices(activeOnly: true);
     var clientId = widget.initialClientId;
-    DateTime? date = widget.initialDate ?? DateTime.now();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime? date = widget.initialDate ?? today;
+    date = DateTime(date.year, date.month, date.day);
+    if (date.isBefore(today)) date = today;
     TimeOfDay? time = TimeOfDay.now();
     final selected = <int>{};
     final historic = <Service>[];
@@ -140,6 +144,14 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
         final snapshotSum = appointment.services.fold<double>(0, (sum, item) => sum + item.price);
         manual = (snapshotSum - total).abs() > 0.005;
       }
+    }
+    // Evita que un borrador o una ruta antigua deje seleccionada una fecha pasada.
+    final candidateDate = date;
+    if (candidateDate != null) {
+      final normalizedDate = DateTime(candidateDate.year, candidateDate.month, candidateDate.day);
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      date = normalizedDate.isBefore(today) ? today : normalizedDate;
     }
     final clients = await _loadClients(clientId);
     if (!mounted) return;
@@ -195,16 +207,26 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   }
 
   Future<void> _pickDate() async {
-    // Open the calendar on the date already in the form (the appointment's own date when editing).
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final currentSelection = _selectedDate ?? today;
+    final normalizedSelection = DateTime(
+      currentSelection.year,
+      currentSelection.month,
+      currentSelection.day,
+    );
+    final initialDate = normalizedSelection.isBefore(today) ? today : normalizedSelection;
     final selected = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? DateTime.now(),
-      firstDate: DateTime(2000),
+      initialDate: initialDate,
+      firstDate: today,
       lastDate: DateTime(2100),
       locale: const Locale('es'),
       helpText: 'Selecciona la fecha de la cita',
     );
-    if (selected != null) setState(() => _selectedDate = DateTime(selected.year, selected.month, selected.day));
+    if (selected != null) {
+      setState(() => _selectedDate = DateTime(selected.year, selected.month, selected.day));
+    }
   }
 
   String _labelForSelectedClient(List<Client> clients, int? id) {
@@ -344,6 +366,43 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     return result == true;
   }
 
+  Future<void> _showAppointmentDateError(String message) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Aceptar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool> _validateFutureDateTime(DateTime dateTime) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final appointmentDate = DateTime(dateTime.year, dateTime.month, dateTime.day);
+
+    if (appointmentDate.isBefore(today)) {
+      await _showAppointmentDateError(
+        'No puedes agendar una cita en una fecha anterior a hoy.',
+      );
+      return false;
+    }
+
+    // Una hora en el minuto actual también se considera pasada: se exige que sea futura.
+    if (DateUtils.isSameDay(appointmentDate, today) && !dateTime.isAfter(now)) {
+      await _showAppointmentDateError('La hora ya pasó hoy.');
+      return false;
+    }
+
+    return true;
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_clientId == null) {
@@ -363,10 +422,20 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('El precio total debe ser un número mayor o igual que cero.')));
       return;
     }
-    final dateTime = DateTime(_selectedDate!.year, _selectedDate!.month, _selectedDate!.day, _selectedTime!.hour, _selectedTime!.minute);
+    final dateTime = DateTime(
+      _selectedDate!.year,
+      _selectedDate!.month,
+      _selectedDate!.day,
+      _selectedTime!.hour,
+      _selectedTime!.minute,
+    );
+    if (!await _validateFutureDateTime(dateTime)) return;
+
     setState(() => _saving = true);
     try {
       if (!await _confirmOverlap(dateTime)) return;
+      // Si la confirmación de solapamiento tardó, vuelve a validar justo antes de guardar.
+      if (!await _validateFutureDateTime(dateTime)) return;
       await widget.db.saveAppointment(
         id: widget.initialId,
         clientId: _clientId!,
