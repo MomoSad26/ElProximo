@@ -1,5 +1,24 @@
 # Lista de pruebas manuales v1.4
 
+## Validación por plataforma antes de aceptar una actualización
+
+### Windows (artefacto de cada ejecución)
+- [ ] Descarga `NailStudio-Windows` desde la sección **Artifacts** de la ejecución de GitHub Actions y extrae el ZIP completo.
+- [ ] Abre `manigest.exe` desde la carpeta extraída (no muevas el EXE separado de sus DLL y la carpeta `data`).
+- [ ] Crea y edita una clienta, un servicio y una cita; cierra y vuelve a abrir la app para comprobar la persistencia de SQLite.
+- [ ] Recorre Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes; prueba scroll, formularios, validaciones, foco y teclado de escritorio.
+- [ ] No uses Windows para dar por probados WhatsApp/SMS ni el teclado móvil: esos flujos deben probarse en Android.
+
+### Prueba rápida obligatoria en Android
+Realiza esta comprobación en un teléfono Android antes de aceptar la actualización, incluso cuando la mayor parte de la revisión se haya hecho en Windows.
+
+- [ ] En una cita programada, **Notificar por WhatsApp** abre WhatsApp y presenta el texto correcto para revisar; no lo envía automáticamente.
+- [ ] En la misma cita, **Notificar por SMS** abre la aplicación nativa de SMS con destinatario y el mismo texto editable del recordatorio.
+- [ ] En Crear/Editar clienta, toca el campo teléfono: el teclado aparece, el foco queda en el campo correcto y el formulario no queda tapado; verifica que el código de país se puede editar.
+- [ ] Entra en una ficha desde una sección y vuelve usando tanto el botón Atrás como el gesto Atrás de Android; debe regresar al nivel anterior.
+- [ ] Desplázate por una pantalla larga y confirma que la barra inferior de seis secciones permanece fija, sin tapar contenido.
+- [ ] Comprueba el layout en vertical en una pantalla estrecha (idealmente de 360–390 px lógicos), especialmente formularios, botones y la navegación inferior.
+
 ## Navegación
 - [ ] Desde Inicio abre una ficha interna y pulsa Volver: retorna exactamente a la pantalla anterior.
 - [ ] Repite con el botón/gesto Atrás de Android; debe regresar al mismo nivel.
