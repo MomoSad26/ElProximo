@@ -1,7 +1,7 @@
-name: Compilar Android y Windows
+name: Compilar Android
 
 on:
-  # Cada push a main genera los dos paquetes, sin depender de qué archivos cambiaron.
+  # Cada push a main genera el APK Android.
   push:
     branches: [main]
   workflow_dispatch:
@@ -129,72 +129,3 @@ jobs:
               --notes "$NOTES" \
               --latest
           fi
-
-  build-windows:
-    name: Analizar, probar y compilar Windows
-    runs-on: windows-latest
-
-    steps:
-      - name: Descargar el repositorio
-        uses: actions/checkout@v6
-
-      - name: Instalar Flutter
-        uses: flutter-actions/setup-flutter@v4
-        with:
-          channel: stable
-          version: 3.47.8
-          cache: true
-
-      - name: Habilitar escritorio y preparar el runner de Windows
-        shell: pwsh
-        run: |
-          flutter config --enable-windows-desktop
-          if (!(Test-Path "windows/CMakeLists.txt")) {
-            flutter create --platforms=windows --org com.example --no-pub .
-          }
-          if (!(Test-Path "windows/CMakeLists.txt")) {
-            throw "Flutter no generó el proyecto de escritorio de Windows."
-          }
-
-          # flutter create puede añadir el test de plantilla test/widget_test.dart,
-          # que referencia MyApp y no pertenece a esta aplicación (ManiGestApp).
-          # Solo se elimina cuando no está versionado: así se preservan pruebas propias.
-          # git ls-files sin --error-unmatch devuelve una lista vacía y exit code 0
-          # cuando el archivo no está versionado, evitando dejar $LASTEXITCODE=1 en pwsh.
-          $trackedTest = git ls-files -- test/widget_test.dart
-          if ([string]::IsNullOrWhiteSpace(($trackedTest -join "")) -and (Test-Path "test/widget_test.dart")) {
-            $generatedTest = Get-Content "test/widget_test.dart" -Raw
-            if ($generatedTest -match "MyApp") {
-              Remove-Item "test/widget_test.dart" -Force
-              Write-Host "Se eliminó el test de plantilla generado por flutter create."
-            }
-          }
-
-      - name: Instalar dependencias
-        run: flutter pub get
-
-      - name: Analizar Dart
-        run: flutter analyze
-
-      - name: Ejecutar pruebas
-        run: flutter test
-
-      - name: Compilar ejecutable Windows
-        run: flutter build windows --release
-
-      - name: Empaquetar el ejecutable y sus dependencias
-        shell: pwsh
-        run: |
-          $releaseDir = "build/windows/x64/runner/Release"
-          if (!(Test-Path $releaseDir)) {
-            throw "No se encontró la carpeta de salida: $releaseDir"
-          }
-          Compress-Archive -Path "$releaseDir/*" -DestinationPath "NailStudio-Windows.zip" -Force
-
-      - name: Publicar Windows como artefacto de Actions
-        uses: actions/upload-artifact@v6
-        with:
-          name: NailStudio-Windows
-          path: NailStudio-Windows.zip
-          if-no-files-found: error
-          retention-days: 30
