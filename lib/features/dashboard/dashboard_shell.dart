@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -517,6 +518,35 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
       return;
     }
     push(PanelRoute(PanelKind.whatsappPreview, message: message, title: 'Catálogo de servicios'));
+  }
+
+  @override
+  Future<void> prepareShiftAvailability({required bool nextWeek}) async {
+    final Map<String, dynamic> shifts;
+    try { shifts = jsonDecode(_settings['turnos_configurados'] ?? '{}') as Map<String, dynamic>; } catch (_) { shifts = {}; }
+    final today = DateTime.now();
+    final monday = DateTime(today.year, today.month, today.day).subtract(Duration(days: today.weekday - 1));
+    final start = nextWeek ? monday.add(const Duration(days: 7)) : DateTime(today.year, today.month, today.day);
+    final end = nextWeek ? start.add(const Duration(days: 7)) : monday.add(const Duration(days: 7));
+    final appointments = await _db.getAppointmentsBetween(start, end);
+    const days = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo'};
+    final lines = <String>[];
+    for (var day = start; day.isBefore(end); day = day.add(const Duration(days: 1))) {
+      final raw = (shifts[day.weekday.toString()] as List?)?.whereType<String>().toList() ?? const <String>[];
+      final entries = <String>[];
+      for (final value in raw) {
+        final parts = value.split(':'); if (parts.length != 2) continue;
+        final hour = int.tryParse(parts[0]); final minute = int.tryParse(parts[1]); if (hour == null || minute == null) continue;
+        final slot = DateTime(day.year, day.month, day.day, hour, minute);
+        if (!nextWeek && DateUtils.isSameDay(day, today) && slot.isBefore(today.add(const Duration(hours: 6)))) continue;
+        final reserved = appointments.any((a) => a.status == AppointmentStatus.programada && DateUtils.isSameDay(a.dateTime, day) && a.dateTime.difference(slot).inMinutes.abs() <= 60);
+        entries.add('${formatTime(slot)}${reserved ? ' - *Reservado*' : ''}');
+      }
+      if (entries.isNotEmpty) lines.add('○ ${days[day.weekday]}:\n${entries.join('\n')}');
+    }
+    final title = nextWeek ? 'Turnos disponibles para la próxima semana:' : 'Turnos disponibles para esta semana:';
+    final message = lines.isEmpty ? '$title\nNo hay turnos configurados disponibles.' : '$title\n${lines.join('\n')}';
+    push(PanelRoute(PanelKind.whatsappPreview, message: message, title: nextWeek ? 'Turnos · Próxima semana' : 'Turnos · Esta semana'));
   }
 
   @override
