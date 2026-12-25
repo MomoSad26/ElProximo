@@ -317,16 +317,16 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
     final hasHistory = await _db.clientHasAppointments(id);
     final yes = hasHistory
         ? await _confirm(
-            title: 'Archivar clienta',
-            message: '${client.name} tiene citas registradas, así que no se borra: se archiva para conservar el historial. '
-                'Dejará de aparecer en la lista y al crear citas; podrás reactivarla desde su ficha.',
-            yesText: 'Archivar',
+            title: 'Eliminar clienta',
+            message: '${client.name} tiene citas registradas. Se eliminará de la lista y no se podrá reactivar; '
+                'sus citas permanecerán en el historial con el nombre en gris.',
+            yesText: 'Eliminar',
           )
         : await _confirm(title: 'Eliminar clienta', message: '¿Deseas eliminar a ${client.name}? Podrás deshacerlo durante 5 segundos.', yesText: 'Eliminar');
     if (!yes) return;
     await _db.hideClient(id);
     await _scheduleUndo(
-      label: hasHistory ? 'Clienta archivada' : 'Clienta eliminada',
+      label: 'Clienta eliminada',
       restore: () => _db.restoreClient(id),
       finalize: () => _db.finalizeClientDelete(id),
     );
