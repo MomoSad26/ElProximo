@@ -478,6 +478,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       _selectedTime!.minute,
     );
     if (!await _validateFutureDateTime(dateTime)) return;
+    if (!mounted) return;
     if (_selectedShiftMinutes == null) {
       final minute = dateTime.hour * 60 + dateTime.minute;
       TimeOfDay? nearbyShift;
