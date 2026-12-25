@@ -493,8 +493,10 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
         return;
       }
       if (suggestedShift != null) {
+        if (!mounted) return;
+        final shiftLabel = suggestedShift.format(context);
         final accepted = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-          content: Text('¿Desea guardar la cita para el turno de las ${suggestedShift.format(context)}?'),
+          content: Text('¿Desea guardar la cita para el turno de las $shiftLabel?'),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Aceptar'))],
         ));
         if (accepted == true) dateTime = DateTime(dateTime.year, dateTime.month, dateTime.day, suggestedShift.hour, suggestedShift.minute);
