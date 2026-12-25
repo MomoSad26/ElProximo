@@ -112,17 +112,17 @@ jobs:
           set -euo pipefail
           TAG="v${APP_VERSION}-${GITHUB_RUN_NUMBER}"
           VERSION="${APP_VERSION} (build ${GITHUB_RUN_NUMBER})"
-          cp build/app/outputs/flutter-apk/app-release.apk NailStudio.apk
+          cp build/app/outputs/flutter-apk/app-release.apk ElProximo.apk
 
-          NOTES="APK firmada de NailStudio. Descarga directa: https://github.com/MomoSad26/Nails/releases/latest/download/NailStudio.apk"
+          NOTES="APK firmada de ElPróximo!. Descarga directa: https://github.com/MomoSad26/ElProximo/releases/latest/download/ElProximo.apk"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" NailStudio.apk --clobber
-            gh release edit "$TAG" --title "NailStudio $VERSION" --notes "$NOTES" --latest
+            gh release upload "$TAG" ElProximo.apk --clobber
+            gh release edit "$TAG" --title "ElPróximo! $VERSION" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" NailStudio.apk \
+            gh release create "$TAG" ElProximo.apk \
               --target "$GITHUB_SHA" \
-              --title "NailStudio $VERSION" \
+              --title "ElPróximo! $VERSION" \
               --notes "$NOTES" \
               --latest
           fi

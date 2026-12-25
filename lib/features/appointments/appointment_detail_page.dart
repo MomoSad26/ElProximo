@@ -29,7 +29,9 @@ class AppointmentDetailPage extends StatelessWidget {
     final status = appointment.status;
     final phone = appointment.clientPhone?.trim() ?? '';
     final actions = <Widget>[];
-    if (status == AppointmentStatus.programada) {
+    // A deleted client can no longer be contacted or rebooked; her pending appointments can only be closed.
+    final canContact = !appointment.clientDeleted;
+    if (status == AppointmentStatus.programada && canContact) {
       actions.add(primaryButton('Editar cita', () => controller.openAppointmentForm(id: id), icon: Icons.edit_rounded));
       actions.add(OutlinedButton.icon(
         onPressed: () => controller.prepareAppointmentMessage(id),
@@ -42,7 +44,7 @@ class AppointmentDetailPage extends StatelessWidget {
         label: const Text('Notificar por SMS'),
       ));
     }
-    if (status.isOpen && phone.isNotEmpty) {
+    if (status.isOpen && phone.isNotEmpty && canContact) {
       actions.add(OutlinedButton.icon(
         onPressed: () => controller.callPhone(phone),
         icon: const Icon(Icons.call_rounded),
@@ -50,11 +52,13 @@ class AppointmentDetailPage extends StatelessWidget {
       ));
     }
     if (status.isOpen) {
-      actions.add(OutlinedButton.icon(
-        onPressed: () => controller.openAppointmentForm(id: id, reprogram: true),
-        icon: const Icon(Icons.event_repeat_rounded),
-        label: const Text('Reprogramar'),
-      ));
+      if (canContact) {
+        actions.add(OutlinedButton.icon(
+          onPressed: () => controller.openAppointmentForm(id: id, reprogram: true),
+          icon: const Icon(Icons.event_repeat_rounded),
+          label: const Text('Reprogramar'),
+        ));
+      }
       actions.add(OutlinedButton.icon(
         onPressed: () => controller.changeAppointmentStatus(id, AppointmentStatus.cancelada),
         icon: const Icon(Icons.event_busy_rounded),

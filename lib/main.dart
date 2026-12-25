@@ -1,9 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'core/theme/app_colors.dart';
 import 'features/dashboard/dashboard_shell.dart';
@@ -18,10 +15,6 @@ const _gold = AppColors.gold;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  }
   await initializeDateFormatting('es');
   runApp(const ManiGestApp());
 }

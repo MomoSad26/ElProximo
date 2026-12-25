@@ -2,7 +2,7 @@ name: manigest
 description: Aplicación offline-first para gestionar un negocio de uñas.
 # If you rename this package, also update imports under lib/.
 publish_to: 'none'
-version: 1.5.0+10
+version: 1.5.1+11
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
@@ -15,7 +15,6 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   sqflite: ^2.4.5
-  sqflite_common_ffi: ^2.3.6
   path: ^1.9.1
   intl: ^0.20.2
   url_launcher: ^6.3.3
@@ -27,6 +26,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.3.6
   flutter_launcher_icons: ^0.14.4
 
 flutter_launcher_icons:

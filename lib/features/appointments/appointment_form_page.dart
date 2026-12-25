@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -9,6 +7,7 @@ import '../../models/appointment_status.dart';
 import '../../models/client.dart';
 import '../../models/service.dart';
 import '../../utils/date_utils_es.dart';
+import '../../utils/shift_schedule.dart';
 import '../../utils/text_normalizer.dart';
 
 class AppointmentFormPage extends StatefulWidget {
@@ -184,26 +183,17 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     final day = _selectedDate;
     if (day == null) return;
     final settings = await widget.db.getSettings();
-    List<String> raw = [];
-    try { raw = ((jsonDecode(settings['turnos_configurados'] ?? '{}') as Map<String, dynamic>)[day.weekday.toString()] as List?)?.whereType<String>().toList() ?? []; } catch (_) {}
+    final shifts = parseShiftSchedule(settings['turnos_configurados'])[day.weekday] ?? const <int>[];
     final start = DateTime(day.year, day.month, day.day);
-    final appointments = await widget.db.getAppointmentsBetween(start, start.add(const Duration(days: 1)));
-    final reserved = <int>{};
-    for (final appointment in appointments) {
-      if (appointment.id == widget.initialId || appointment.status != AppointmentStatus.programada) continue;
-      final minute = appointment.dateTime.hour * 60 + appointment.dateTime.minute;
-      int? nearest; var distance = 61;
-      for (final item in raw) {
-        final parts = item.split(':'); if (parts.length != 2) continue;
-        final slot = int.parse(parts[0]) * 60 + int.parse(parts[1]);
-        final delta = (minute - slot).abs();
-        if (delta < distance && delta <= 60) { nearest = slot; distance = delta; }
-      }
-      if (nearest != null) reserved.add(nearest);
-    }
+    final appointments = await widget.db.getAppointmentsBetween(start, DateTime(day.year, day.month, day.day + 1));
+    // Only other Programada appointments occupy a shift; the one being edited does not.
+    final reserved = reservedShifts(shifts, [
+      for (final appointment in appointments)
+        if (appointment.id != widget.initialId && appointment.status == AppointmentStatus.programada) appointment.dateTime,
+    ]);
     if (!mounted) return;
     setState(() {
-      _dayShifts = raw.map((item) { final p = item.split(':'); return TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])); }).toList();
+      _dayShifts = [for (final shift in shifts) TimeOfDay(hour: shift ~/ 60, minute: shift % 60)];
       _reservedShifts..clear()..addAll(reserved);
       if (_selectedShiftMinutes != null && reserved.contains(_selectedShiftMinutes)) _selectedShiftMinutes = null;
     });
@@ -480,15 +470,8 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     if (!await _validateFutureDateTime(dateTime)) return;
     if (!mounted) return;
     if (_selectedShiftMinutes == null) {
-      final minute = dateTime.hour * 60 + dateTime.minute;
-      TimeOfDay? nearbyShift;
-      var nearestDistance = 61;
-      for (final shift in _dayShifts) {
-        final slotMinute = shift.hour * 60 + shift.minute;
-        final distance = (minute - slotMinute).abs();
-        if (distance <= 60 && distance < nearestDistance) { nearbyShift = shift; nearestDistance = distance; }
-      }
-      final suggestedShift = nearbyShift;
+      final nearest = nearestShift(dateTime.hour * 60 + dateTime.minute, [for (final shift in _dayShifts) shift.hour * 60 + shift.minute]);
+      final suggestedShift = nearest == null ? null : TimeOfDay(hour: nearest ~/ 60, minute: nearest % 60);
       if (suggestedShift != null && _reservedShifts.contains(suggestedShift.hour * 60 + suggestedShift.minute)) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ese turno ya está reservado. Elige otro turno o una hora fuera de su margen.')));
         return;

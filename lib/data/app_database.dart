@@ -276,6 +276,16 @@ class AppDatabase {
     return total > 0;
   }
 
+  /// Citas Programadas de una clienta, que se cancelarán si se elimina.
+  Future<int> countScheduledAppointments(int clientId) async {
+    final db = await database;
+    return Sqflite.firstIntValue(await db.rawQuery(
+          'SELECT COUNT(*) FROM citas WHERE clienta_id = ? AND oculto = 0 AND estado = ?',
+          [clientId, AppointmentStatus.programada.dbValue],
+        )) ??
+        0;
+  }
+
   Future<void> setClientWhatsAppEnabled(int id, bool enabled) async {
     final db = await database;
     await db.update(
@@ -313,7 +323,13 @@ class AppDatabase {
     // Preserve the client row whenever a historical appointment still references it.
     final hasHistory = await clientHasAppointments(id);
     if (hasHistory) {
-      await db.update('clientas', {'eliminada': 2, 'activa': 0, 'notificar_whatsapp': 0, 'notificar_sms': 0}, where: 'id = ?', whereArgs: [id]);
+      await db.transaction((txn) async {
+        await txn.update('clientas', {'eliminada': 2, 'activa': 0, 'notificar_whatsapp': 0, 'notificar_sms': 0}, where: 'id = ?', whereArgs: [id]);
+        // A deleted client cannot be contacted or rebooked: her pending bookings must not keep
+        // occupying shifts or firing reminders.
+        await txn.update('citas', {'estado': AppointmentStatus.cancelada.dbValue, 'cerrada_en': _sqlDate(DateTime.now())},
+            where: 'clienta_id = ? AND oculto = 0 AND estado = ?', whereArgs: [id, AppointmentStatus.programada.dbValue]);
+      });
     } else {
       await db.delete('clientas', where: 'id = ? AND eliminada = 1', whereArgs: [id]);
     }

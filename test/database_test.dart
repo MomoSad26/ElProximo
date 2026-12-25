@@ -206,4 +206,24 @@ void main() {
 
     expect((await db.getClients()).single.name, 'Clara', reason: 'los datos actuales siguen intactos');
   });
+
+  test('eliminar una clienta con historial cancela sus citas programadas y conserva las cerradas', () async {
+    final clientId = await db.saveClient(nombre: 'Ana', telefono: '+5355551234');
+    final serviceId = await db.saveService(nombre: 'Gel', precio: 20);
+    final future = await db.saveAppointment(clientId: clientId, dateTime: DateTime.now().add(const Duration(days: 3)), serviceIds: [serviceId], total: 20);
+    final done = await db.saveAppointment(clientId: clientId, dateTime: DateTime.now().add(const Duration(days: 4)), serviceIds: [serviceId], total: 20);
+    await db.changeAppointmentStatus(done, AppointmentStatus.terminada);
+    expect(await db.countScheduledAppointments(clientId), 1);
+
+    await db.hideClient(clientId);
+    await db.finalizeClientDelete(clientId);
+
+    expect(await db.getClient(clientId), isNull);
+    final cancelled = await db.getAppointment(future);
+    expect(cancelled?.status, AppointmentStatus.cancelada);
+    expect(cancelled?.closedAt, isNotNull);
+    expect(cancelled?.clientDeleted, isTrue);
+    expect((await db.getAppointment(done))?.status, AppointmentStatus.terminada);
+    expect(await db.getScheduledAppointmentsAfter(DateTime.now()), isEmpty, reason: 'no quedan recordatorios');
+  });
 }

@@ -2,15 +2,16 @@
 
 Aplicación Android hecha con Flutter, en español y sin conexión, para gestionar clientas, citas, servicios, agenda, ingresos y mensajes de WhatsApp preparados. Todos los datos se guardan en el teléfono (SQLite).
 
-Descarga directa del último APK: https://github.com/MomoSad26/Nails/releases/latest/download/ElPróximo!.apk
+Descarga directa del último APK: https://github.com/MomoSad26/ElProximo/releases/latest/download/ElProximo.apk
+(todas las versiones: https://github.com/MomoSad26/ElProximo/releases)
 
 ## Qué incluye
 
-- Navegación inferior fija con seis secciones: Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes. Los subflujos se apilan y **Volver** coincide con el botón Atrás de Android.
+- Navegación inferior fija con seis secciones: Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes. Los subflujos se apilan y **Volver** coincide con el botón Atrás de Android; desde una sección, Atrás vuelve a Inicio y solo desde Inicio sale de la app.
 - **Inicio**: citas de hoy, accesos rápidos, resumen semanal e ingresos (Hoy / Semanal / Mensual) de las citas terminadas según su fecha de cierre.
 - **Citas**: Programadas, Pendientes por cerrar e Historial paginado. Las citas vencidas pasan solas a Pendiente de cerrar. Al guardar una cita a menos de una hora de otra, la app avisa.
 - **Agenda** mensual con el número de citas por día y opciones para compartir los turnos de esta semana o la próxima.
-- **Clientes**: ficha editable, selector e importación masiva de contactos del teléfono, código de país (+53 por defecto) y últimas diez citas. Una clienta con historial se **archiva** en lugar de borrarse.
+- **Clientes**: ficha editable, selector e importación masiva de contactos del teléfono, código de país (+53 por defecto) y últimas diez citas. Una clienta con historial se elimina de la lista pero sus citas pasadas se conservan con el nombre en gris; sus citas programadas se cancelan.
 - **Catálogo**: servicios activos/inactivos, políticas del negocio editables y compartibles, conservación de snapshots históricos; el total de cada cita es editable.
 - **Notificaciones**: preferencias separadas para WhatsApp y SMS; ambos canales abren su aplicación nativa con el texto preparado y editable. La dueña confirma el envío.
 - **Recordatorios**: notificación en el teléfono antes de cada cita (Ajustes → Recordatorios).
@@ -83,7 +84,7 @@ No subas el JKS ni las contraseñas al repositorio (`android/.gitignore` ya los 
 
 ## Decisiones deliberadas
 
-- Una clienta con citas no se borra físicamente: se archiva para no romper el historial.
+- Una clienta con citas no se borra físicamente: queda marcada como eliminada para no romper el historial, y sus citas programadas se cancelan.
 - Los Deshacer pendientes viven en memoria; si la app se cierra durante esos cinco segundos, la operación se consolida.
 - WhatsApp se abre con el texto para revisión manual. La app no confirma envío ni lectura.
 - No incluye PIN, sincronización en la nube, login, multicuenta ni envío automático de WhatsApp.

@@ -1,21 +1,17 @@
-# Lista de pruebas manuales v1.4
+# Lista de pruebas manuales v1.5
 
-## Validación por plataforma antes de aceptar una actualización
-
-### Windows (artefacto de cada ejecución)
-- [ ] Descarga `NailStudio-Windows` desde la sección **Artifacts** de la ejecución de GitHub Actions y extrae el ZIP completo.
-- [ ] Abre `manigest.exe` desde la carpeta extraída (no muevas el EXE separado de sus DLL y la carpeta `data`).
-- [ ] Crea y edita una clienta, un servicio y una cita; cierra y vuelve a abrir la app para comprobar la persistencia de SQLite.
-- [ ] Recorre Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes; prueba scroll, formularios, validaciones, foco y teclado de escritorio.
-- [ ] No uses Windows para dar por probados WhatsApp/SMS ni el teclado móvil: esos flujos deben probarse en Android.
-
-### Prueba rápida obligatoria en Android
-Realiza esta comprobación en un teléfono Android antes de aceptar la actualización, incluso cuando la mayor parte de la revisión se haya hecho en Windows.
+## Prueba rápida obligatoria en Android antes de aceptar una actualización
+La app solo se publica para Android: todas las comprobaciones se hacen en un teléfono.
 
 - [ ] En una cita programada, **Notificar por WhatsApp** abre WhatsApp y presenta el texto correcto para revisar; no lo envía automáticamente.
 - [ ] En la misma cita, **Notificar por SMS** abre la aplicación nativa de SMS con destinatario y el mismo texto editable del recordatorio.
 - [ ] En Crear/Editar clienta, toca el campo teléfono: el teclado aparece, el foco queda en el campo correcto y el formulario no queda tapado; verifica que el código de país se puede editar.
 - [ ] Entra en una ficha desde una sección y vuelve usando tanto el botón Atrás como el gesto Atrás de Android; debe regresar al nivel anterior.
+- [ ] En Agenda, Citas, Clientes, Catálogo o Ajustes, pulsa Atrás: vuelve a Inicio. Solo desde Inicio, Atrás sale de la app.
+- [ ] Elimina una clienta con una cita programada futura: el diálogo avisa que se cancelará; tras los 5 s la cita aparece Cancelada en Historial y no llega su recordatorio.
+- [ ] En Ajustes → Configuración de turnos, agrega un turno: se elige con el mismo selector de hora, minutos y AM/PM que en las citas, sin reloj.
+- [ ] Elige un contacto al crear una clienta sin haber dado permiso de contactos: funciona sin pedir el permiso. *Importar contactos* sí lo pide.
+- [ ] Importa contactos con una agenda grande: la app no se congela mientras lee.
 - [ ] Desplázate por una pantalla larga y confirma que la barra inferior de seis secciones permanece fija, sin tapar contenido.
 - [ ] Comprueba el layout en vertical en una pantalla estrecha (idealmente de 360–390 px lógicos), especialmente formularios, botones y la navegación inferior.
 

@@ -37,7 +37,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, 'Terminar'), child: const Text('Terminar')),
           TextButton(onPressed: () => Navigator.pop(dialogContext, 'Cancelar'), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, 'Reprogramar'), child: const Text('Reprogramar')),
+          if (!appointment.clientDeleted) TextButton(onPressed: () => Navigator.pop(dialogContext, 'Reprogramar'), child: const Text('Reprogramar')),
           TextButton(onPressed: () => Navigator.pop(dialogContext, 'Eliminar'), child: const Text('Eliminar', style: TextStyle(color: AppColors.danger))),
           TextButton(onPressed: () => Navigator.pop(dialogContext, 'No asistió'), child: const Text('No asistió')),
         ],

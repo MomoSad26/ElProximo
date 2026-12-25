@@ -1,5 +1,20 @@
 # Cambios
 
+## 1.5.1 — Correcciones de la revisión de 1.5.0
+
+### Corregido
+- Al eliminar una clienta con historial, sus citas Programadas pasan a Cancelada: ya no ocupan turnos, no aparecen como pendientes ni disparan recordatorios. El diálogo dice cuántas se cancelarán. En las citas de una clienta eliminada ya no se ofrecen Editar, Notificar, Llamar ni Reprogramar.
+- El enlace fijo de descarga del README apuntaba a un archivo que no existía. El APK de cada Release pasa a llamarse `ElProximo.apk` (sin tilde ni «!»).
+- El botón Atrás de Android, desde cualquier sección distinta de Inicio, vuelve a Inicio; solo desde Inicio sale de la app.
+- Los turnos de Ajustes se eligen con el mismo selector de hora, minutos y AM/PM que al agregar una cita (sin reloj) y se muestran en 12 h.
+- Importar contactos lee la agenda en segundo plano, sin congelar la app, y rechaza una segunda petición mientras otra está en curso.
+- «Compartir turnos» construye los días por calendario: en zonas con cambio de hora, «Próxima semana» ya no empieza en domingo ni pierde un día.
+
+### Mejoras
+- Elegir un contacto al crear una clienta ya no pide permiso de contactos (el selector del sistema da acceso solo al contacto elegido). *Importar contactos* sí lo pide.
+- Se quita el soporte de escritorio: `sqflite_common_ffi` vuelve a ser solo para tests y no entra en el APK.
+- Código repetido unificado: prefijos de país en `lib/utils/phone_codes.dart` y turnos en `lib/utils/shift_schedule.dart`, ambos con tests. Se elimina `coins_home.dart`, que ya no se usaba.
+
 ## 1.5.0 — Catálogo seguro, notificaciones SMS y navegación fija
 
 - El catálogo permite mantener servicios activos e inactivos; una pulsación larga (500 ms) mueve un servicio activo a Inactivos o reactiva uno inactivo, con confirmación y Deshacer durante cinco segundos.

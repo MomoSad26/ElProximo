@@ -16,7 +16,6 @@ enum AppSection {
 
 /// Tipos de ventana que puede apilar el [DashboardShell].
 enum PanelKind {
-  coins,
   section,
   clientDetail,
   clientForm,

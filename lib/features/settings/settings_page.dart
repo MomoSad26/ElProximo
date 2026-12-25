@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../../app_version.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/time_picker_12h.dart';
 import '../../data/app_database.dart';
 import '../../services/reminder_service.dart';
 import '../../utils/date_utils_es.dart';
+import '../../utils/shift_schedule.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.db, required this.initialSettings, required this.onSaved, required this.onDataReplaced});
@@ -50,10 +52,10 @@ class _SettingsPageState extends State<SettingsPage> {
     _selectedColor = int.tryParse((widget.initialSettings['color_acento'] ?? '0xFF62DCEB').replaceFirst('0x', ''), radix: 16) ?? 0xFF62DCEB;
     final minutes = int.tryParse(widget.initialSettings['recordatorio_minutos'] ?? '') ?? 0;
     _reminderMinutes = ReminderService.leadOptions.containsKey(minutes) ? minutes : 0;
-    try {
-      final raw = jsonDecode(widget.initialSettings['turnos_configurados'] ?? '{}') as Map<String, dynamic>;
-      for (final entry in raw.entries) { _shifts[int.parse(entry.key)] = (entry.value as List).whereType<String>().toList()..sort(); }
-    } catch (_) {}
+    String two(int n) => n.toString().padLeft(2, '0');
+    for (final entry in parseShiftSchedule(widget.initialSettings['turnos_configurados']).entries) {
+      _shifts[entry.key] = [for (final minute in entry.value) '${two(minute ~/ 60)}:${two(minute % 60)}'];
+    }
   }
 
   @override
@@ -82,13 +84,41 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _editShifts(int weekday) async {
-    final picked = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 10, minute: 0));
+    // Same 12-hour picker as the appointment form: no clock face.
+    var draft = const TimeOfDay(hour: 10, minute: 0);
+    final picked = await showDialog<TimeOfDay>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('Nuevo turno · ${_weekdays[weekday]}'),
+          content: SizedBox(
+            width: 320,
+            child: TwelveHourTimePickerField(
+              value: draft,
+              onChanged: (value) => setDialogState(() => draft = value),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, draft), child: const Text('Agregar')),
+          ],
+        ),
+      ),
+    );
     if (picked == null) return;
     final value = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
     final list = _shifts.putIfAbsent(weekday, () => []);
     if (list.contains(value)) { _showMessage('Ese turno ya está configurado.'); return; }
     list.add(value); list.sort();
     await _persistShifts();
+  }
+
+  /// Turnos se guardan como "HH:mm" (24 h) pero se muestran en 12 h, como el resto de la app.
+  static String _shiftLabel(String value) {
+    final parts = value.split(':');
+    final hour = int.tryParse(parts.first);
+    final minute = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    return hour == null || minute == null ? value : formatTimeParts(hour, minute);
   }
 
   Future<void> _persistShifts() async {
@@ -214,7 +244,7 @@ class _SettingsPageState extends State<SettingsPage> {
         for (final entry in _weekdays.entries) ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: (_shifts[entry.key]?.isEmpty ?? true) ? const Text('Sin turnos') : Wrap(spacing: 6, children: [for (final time in _shifts[entry.key]!) InputChip(label: Text(time), onDeleted: () { _shifts[entry.key]!.remove(time); _persistShifts(); })]),
+          subtitle: (_shifts[entry.key]?.isEmpty ?? true) ? const Text('Sin turnos') : Wrap(spacing: 6, children: [for (final time in _shifts[entry.key]!) InputChip(label: Text(_shiftLabel(time)), onDeleted: () { _shifts[entry.key]!.remove(time); _persistShifts(); })]),
           trailing: IconButton(tooltip: 'Agregar turno', onPressed: () => _editShifts(entry.key), icon: const Icon(Icons.add_circle_outline)),
         ),
       ]),
