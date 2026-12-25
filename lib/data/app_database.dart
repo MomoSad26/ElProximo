@@ -438,7 +438,7 @@ class AppDatabase {
   Future<Appointment?> getAppointment(int id) async {
     final db = await database;
     final rows = await db.rawQuery('''
-      SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono
+      SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono, c.eliminada AS clienta_eliminada
       FROM citas a JOIN clientas c ON c.id = a.clienta_id
       WHERE a.oculto = 0 AND a.id = ?
     ''', [id]);
