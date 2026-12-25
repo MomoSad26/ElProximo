@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import '../../models/service.dart';
 import '../../services/reminder_service.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/date_utils_es.dart';
+import '../../utils/shift_schedule.dart';
 import '../agenda/agenda_day_page.dart';
 import '../agenda/agenda_page.dart';
 import '../appointments/appointment_detail_page.dart';
@@ -25,7 +25,6 @@ import '../clients/clients_page.dart';
 import '../home/home_page.dart';
 import '../messages/message_preview_page.dart';
 import '../settings/settings_page.dart';
-import 'coins_home.dart';
 import 'panel_route.dart';
 import 'shell_controller.dart';
 
@@ -316,11 +315,17 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
     final client = await _db.getClient(id);
     if (client == null) return;
     final hasHistory = await _db.clientHasAppointments(id);
+    final scheduled = hasHistory ? await _db.countScheduledAppointments(id) : 0;
+    final cancelNotice = switch (scheduled) {
+      0 => '',
+      1 => ' Su cita programada se cancelará.',
+      _ => ' Sus $scheduled citas programadas se cancelarán.',
+    };
     final yes = hasHistory
         ? await _confirm(
             title: 'Eliminar clienta',
             message: '${client.name} tiene citas registradas. Se eliminará de la lista y no se podrá reactivar; '
-                'sus citas permanecerán en el historial con el nombre en gris.',
+                'sus citas permanecerán en el historial con el nombre en gris.$cancelNotice',
             yesText: 'Eliminar',
           )
         : await _confirm(title: 'Eliminar clienta', message: '¿Deseas eliminar a ${client.name}? Podrás deshacerlo durante 5 segundos.', yesText: 'Eliminar');
@@ -522,38 +527,21 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
 
   @override
   Future<void> prepareShiftAvailability({required bool nextWeek}) async {
-    var shifts = <String, dynamic>{};
-    try { shifts = jsonDecode(_settings['turnos_configurados'] ?? '{}') as Map<String, dynamic>; } catch (_) {}
-    final today = DateTime.now();
-    final monday = DateTime(today.year, today.month, today.day).subtract(Duration(days: today.weekday - 1));
-    final start = nextWeek ? monday.add(const Duration(days: 7)) : DateTime(today.year, today.month, today.day);
-    final end = nextWeek ? start.add(const Duration(days: 7)) : monday.add(const Duration(days: 7));
-    final appointments = await _db.getAppointmentsBetween(start, end);
-    const days = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo'};
-    final lines = <String>[];
-    for (var day = start; day.isBefore(end); day = day.add(const Duration(days: 1))) {
-      final raw = (shifts[day.weekday.toString()] as List?)?.whereType<String>().toList() ?? const <String>[];
-      final entries = <String>[];
-      final reservedMinutes = <int>{};
-      final dayAppointments = appointments.where((a) => a.status == AppointmentStatus.programada && DateUtils.isSameDay(a.dateTime, day)).toList();
-      for (final appointment in dayAppointments) {
-        final minute = appointment.dateTime.hour * 60 + appointment.dateTime.minute;
-        int? nearest; var distance = 61;
-        for (final value in raw) { final parts = value.split(':'); if (parts.length != 2) continue; final slotMinute = int.parse(parts[0]) * 60 + int.parse(parts[1]); final delta = (minute - slotMinute).abs(); if (delta < distance && delta <= 60) { nearest = slotMinute; distance = delta; } }
-        if (nearest != null) reservedMinutes.add(nearest);
-      }
-      for (final value in raw) {
-        final parts = value.split(':'); if (parts.length != 2) continue;
-        final hour = int.tryParse(parts[0]); final minute = int.tryParse(parts[1]); if (hour == null || minute == null) continue;
-        final slot = DateTime(day.year, day.month, day.day, hour, minute);
-        if (!nextWeek && DateUtils.isSameDay(day, today) && slot.isBefore(today.add(const Duration(hours: 6)))) continue;
-        final reserved = reservedMinutes.contains(hour * 60 + minute);
-        entries.add('${formatTime(slot)}${reserved ? ' - *Reservado*' : ''}');
-      }
-      if (entries.isNotEmpty) lines.add('○ ${days[day.weekday]}:\n${entries.join('\n')}');
-    }
-    final title = nextWeek ? 'Turnos disponibles para la próxima semana:' : 'Turnos disponibles para esta semana:';
-    final message = lines.isEmpty ? '$title\nNo hay turnos configurados disponibles.' : '$title\n${lines.join('\n')}';
+    final now = DateTime.now();
+    final days = shiftAvailabilityDays(now, nextWeek: nextWeek);
+    final last = days.last;
+    final appointments = await _db.getAppointmentsBetween(days.first, DateTime(last.year, last.month, last.day + 1));
+    final message = buildShiftAvailabilityMessage(
+      now: now,
+      nextWeek: nextWeek,
+      days: days,
+      schedule: parseShiftSchedule(_settings['turnos_configurados']),
+      booked: [
+        for (final appointment in appointments)
+          if (appointment.status == AppointmentStatus.programada) appointment.dateTime,
+      ],
+      formatTime: formatTime,
+    );
     push(PanelRoute(PanelKind.whatsappPreview, message: message, title: nextWeek ? 'Turnos · Próxima semana' : 'Turnos · Esta semana'));
   }
 
@@ -594,8 +582,6 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
   Widget _renderPanelFor(PanelRoute route) {
     final version = _dataVersion;
     switch (route.kind) {
-      case PanelKind.coins:
-        return CoinsHome(businessName: _settings['nombre_negocio'] ?? 'Mi negocio de uñas', onOpen: openSection);
       case PanelKind.section:
         return _sectionPage(route);
       case PanelKind.clientDetail:
@@ -752,10 +738,17 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
       onSurface: AppColors.lightText,
       outline: const Color(0xFF55718D),
     );
+    // Back closes inner windows first, then returns to Inicio; only Inicio exits the app.
+    final atHome = _stack.isEmpty && _route.kind == PanelKind.section && _route.section == AppSection.inicio;
     return PopScope<Object?>(
-      canPop: _stack.isEmpty,
+      canPop: atHome,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _stack.isNotEmpty) goBack();
+        if (didPop) return;
+        if (_stack.isNotEmpty) {
+          goBack();
+        } else {
+          openSection(AppSection.inicio);
+        }
       },
       child: Theme(
         data: Theme.of(context).copyWith(colorScheme: colorScheme),

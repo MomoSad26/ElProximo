@@ -41,7 +41,9 @@ Cuando llega la hora de inicio, las citas programadas pasan a Pendiente de cerra
 
 Cada ficha almacena nombre, teléfono y datos auxiliares disponibles en el formulario. Desde la ficha se puede consultar su historial reciente, agendar una cita, llamar o preparar una notificación si tiene teléfono.
 
-Para proteger las relaciones históricas, una clienta con citas no se borra físicamente: se archiva o desactiva. Esto permite preservar citas anteriores y evita que una eliminación rompa referencias.
+Para proteger las relaciones históricas, una clienta con citas no se borra físicamente. Al eliminarla, la fila queda marcada (`eliminada = 2`): desaparece de la lista y no se puede reactivar, pero sus citas pasadas siguen en el historial con el nombre en gris. Sus citas Programadas se cancelan en ese mismo momento, para que no ocupen turnos ni disparen recordatorios, y en esas citas ya no se ofrece editar, notificar, llamar ni reprogramar. Una clienta sin citas se borra de verdad al vencer el Deshacer. Las clientas desactivadas desde Editar (activa = 0) siguen existiendo como archivadas y se ven con «Mostrar archivadas».
+
+Al crear una clienta se puede elegir un contacto del teléfono sin dar permiso de contactos (el selector de Android da acceso solo al elegido). *Importar contactos* sí pide el permiso y lee la agenda en segundo plano. Los prefijos de país se separan con `lib/utils/phone_codes.dart`.
 
 ### Catálogo de servicios
 
@@ -65,7 +67,7 @@ Algunas eliminaciones y cambios de estado requieren confirmación. Varias operac
 
 ## Flujo general de navegación
 
-`DashboardShell` es el contenedor principal. Administra las secciones de navegación, una pila de pantallas internas (formularios, detalles e historial), el regreso de Android, refresco de datos y acciones compartidas. Las pantallas reciben un `ShellController` para pedir navegación y operaciones comunes al contenedor.
+`DashboardShell` es el contenedor principal. Muestra una barra inferior fija con las seis secciones (Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes); cambiar de sección vacía la pila de pantallas internas. El botón Atrás de Android cierra primero las pantallas internas, después vuelve a Inicio, y solo desde Inicio sale de la app. Administra las secciones de navegación, una pila de pantallas internas (formularios, detalles e historial), el regreso de Android, refresco de datos y acciones compartidas. Las pantallas reciben un `ShellController` para pedir navegación y operaciones comunes al contenedor.
 
 Después de cambios de datos, el shell actualiza una versión interna (`dataVersion`). Los widgets compartidos de carga de datos pueden volver a consultar SQLite cuando esa versión cambia, evitando una consulta nueva en cada redibujado normal.
 
@@ -85,7 +87,7 @@ La aplicación usa una arquitectura por funcionalidades y responsabilidades:
 | `lib/models/` | Modelos de clienta, servicio, cita y estado de cita. |
 | `lib/services/whatsapp_service.dart` | Construcción y apertura de enlaces WhatsApp, SMS y teléfono. |
 | `lib/services/reminder_service.dart` | Permisos y programación de notificaciones locales Android. |
-| `lib/utils/` | Formateo de fechas, periodos de ingresos y normalización de texto. |
+| `lib/utils/` | Formateo de fechas, periodos de ingresos, normalización de texto, prefijos de país (`phone_codes.dart`) y turnos fijos (`shift_schedule.dart`). |
 | `lib/features/dashboard/` | Shell, rutas internas, navegación y controlador compartido. |
 | `lib/features/home/` | Inicio y resumen. |
 | `lib/features/agenda/` | Calendario y lista por día. |
@@ -95,7 +97,7 @@ La aplicación usa una arquitectura por funcionalidades y responsabilidades:
 | `lib/features/messages/` | Vista previa del mensaje preparado. |
 | `lib/features/settings/` | Ajustes, recordatorios y gestión de copias. |
 | `test/` | Pruebas de base de datos, utilidades, versión y regresión de interfaz. |
-| `android/` | Proyecto nativo Android, manifiesto, configuración Gradle y recursos. |
+| `android/` | Proyecto nativo Android, manifiesto, configuración Gradle y recursos. `MainActivity.kt` expone el canal `elproximo/native` (elegir e importar contactos, compartir texto). |
 | `.github/workflows/flutter.yml` | Flujo de integración/compilación y distribución Android. |
 | `docs/` | Especificación funcional histórica, decisiones técnicas, enmiendas y pruebas manuales. |
 
@@ -116,7 +118,7 @@ Principios importantes al cambiar datos:
 
 El proyecto es Flutter/Dart. Entre las dependencias principales están:
 
-- `sqflite` y `sqflite_common_ffi`: persistencia SQLite y soporte de pruebas de base de datos.
+- `sqflite`: persistencia SQLite. `sqflite_common_ffi` es solo dependencia de desarrollo, para probar la base sin teléfono; no hay versión de escritorio.
 - `flutter_local_notifications` y `timezone`: avisos locales.
 - `url_launcher`: apertura de WhatsApp, SMS y marcador.
 - `intl`: formato y localización de fechas.
@@ -137,7 +139,7 @@ flutter run
 
 También se puede generar un APK de depuración con `flutter build apk --debug`. Las pruebas automatizadas usan SQLite de escritorio mediante FFI para probar persistencia sin requerir un teléfono.
 
-El workflow de GitHub Actions analiza, prueba y compila. La publicación de APK firmado depende de los secretos de firma configurados en GitHub. Si se usa una clave distinta entre versiones, Android no instalará el APK como actualización de la app existente; antes de desinstalar, exportar una copia de la base.
+El workflow de GitHub Actions es manual (se lanza desde la pestaña Actions): analiza, prueba, compila y, en `main`, publica una Release con `ElProximo.apk`. El enlace fijo es https://github.com/MomoSad26/ElProximo/releases/latest/download/ElProximo.apk. La publicación de APK firmado depende de los secretos de firma configurados en GitHub. Si se usa una clave distinta entre versiones, Android no instalará el APK como actualización de la app existente; antes de desinstalar, exportar una copia de la base.
 
 ## Guía rápida para futuras tareas
 
@@ -155,4 +157,12 @@ El workflow de GitHub Actions analiza, prueba y compila. La publicación de APK 
 - [Especificación funcional](ESPECIFICACION_FUNCIONAL_V1_0.md): requisitos y diseño inicial.
 - [Pruebas manuales](PRUEBAS_MANUALES.md): recorrido manual de regresión.
 - [CHANGELOG](../CHANGELOG.md): cambios por versión.
-\n\n## Actualizaciones funcionales integradas\n\n- **Turnos fijos**: se configuran por día de la semana en Ajustes. Al agendar se puede elegir un turno libre o introducir la hora manualmente. Una cita manual a 60 minutos o menos de un turno ofrece convertirla a la hora exacta del turno; si se conserva la hora manual, el turno queda ocupado. Solo citas en estado Programada ocupan turnos.\n- **Disponibilidad compartida**: Agenda permite preparar un texto editable en la vista previa habitual y abrir WhatsApp para elegir destinatario. La semana actual comienza hoy y llega hasta el domingo; los turnos de hoy se publican solo si faltan al menos seis horas. La próxima semana comprende lunes a domingo. Los turnos ocupados se marcan como `*Reservado*` para el formato de negrita de WhatsApp.\n- **Contactos**: se puede importar masivamente contactos con teléfono, omitiendo los números ya registrados; también se puede elegir un contacto al crear una clienta. Ocho dígitos sin prefijo se interpretan como número cubano (+53).\n- **Políticas**: el Catálogo guarda localmente un texto editable y lo comparte con el menú nativo de Android.\n- **Clientas eliminadas**: dejan de aparecer en la lista; sus citas y nombre histórico se conservan y el nombre aparece en gris.\n
+
+
+## Actualizaciones funcionales integradas
+
+- **Turnos fijos**: se configuran por día de la semana en Ajustes, con el mismo selector de hora de 12 h que las citas (sin reloj), y se guardan como JSON en el ajuste `turnos_configurados`. La lectura, el turno más cercano y los días a compartir están en `lib/utils/shift_schedule.dart`. Al agendar se puede elegir un turno libre o introducir la hora manualmente. Una cita manual a 60 minutos o menos de un turno ofrece convertirla a la hora exacta del turno; si se conserva la hora manual, el turno queda ocupado. Solo citas en estado Programada ocupan turnos.
+- **Disponibilidad compartida**: Agenda permite preparar un texto editable en la vista previa habitual y abrir WhatsApp para elegir destinatario. La semana actual comienza hoy y llega hasta el domingo; los turnos de hoy se publican solo si faltan al menos seis horas. La próxima semana comprende lunes a domingo. Los días se calculan por calendario, no sumando 24 h, para que el cambio de horario no desplace la semana. Los turnos ocupados se marcan como `*Reservado*` para el formato de negrita de WhatsApp.
+- **Contactos**: se puede importar masivamente contactos con teléfono, omitiendo los números ya registrados; también se puede elegir un contacto al crear una clienta. Ocho dígitos sin prefijo se interpretan como número cubano (+53).
+- **Políticas**: el Catálogo guarda localmente un texto editable y lo comparte con el menú nativo de Android.
+- **Clientas eliminadas**: dejan de aparecer en la lista; sus citas pasadas y su nombre se conservan en gris, y sus citas programadas se cancelan.
