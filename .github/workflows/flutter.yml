@@ -1,9 +1,6 @@
-name: Compilar Android
+name: Compilar ElPróximo! (manual)
 
 on:
-  # Cada push a main genera el APK Android.
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -79,7 +76,7 @@ jobs:
               -alias "$KEY_ALIAS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" \
-              -dname "CN=NailStudio, OU=Mobile, O=NailStudio, L=Miami, ST=Florida, C=US" \
+              -dname "CN=ElProximo, OU=Mobile, O=ElProximo, L=Miami, ST=Florida, C=US" \
               -noprompt
             echo "::warning::Se usó una firma temporal porque no hay una clave válida en Secrets. Para instalar futuras actualizaciones sin desinstalar, configura los cuatro Secrets de firma."
           fi
@@ -102,7 +99,7 @@ jobs:
       - name: Publicar el APK como artefacto de Actions
         uses: actions/upload-artifact@v6
         with:
-          name: NailStudio-APK
+          name: ElProximo-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
