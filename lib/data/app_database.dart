@@ -650,7 +650,7 @@ class AppDatabase {
   Future<void> importBackup(Uint8List bytes) async {
     const header = 'SQLite format 3';
     if (bytes.length < 100 || String.fromCharCodes(bytes.sublist(0, header.length)) != header) {
-      throw BackupImportException('El archivo elegido no es una copia de seguridad de ElPróximo.');
+      throw BackupImportException('El archivo elegido no es una copia de seguridad de ElPróximo!.');
     }
     final directory = await getDatabasesPath();
     final candidatePath = p.join(directory, 'manigest_importacion.db');
@@ -663,11 +663,11 @@ class AppDatabase {
             .map((row) => row['name'] as String)
             .toSet();
         if (!tables.containsAll(_requiredTables)) {
-          throw BackupImportException('El archivo elegido no es una copia de seguridad de ElPróximo.');
+          throw BackupImportException('El archivo elegido no es una copia de seguridad de ElPróximo!.');
         }
         final version = Sqflite.firstIntValue(await check.rawQuery('PRAGMA user_version')) ?? 0;
         if (version > schemaVersion) {
-          throw BackupImportException('La copia se creó con una versión más nueva de la app. Actualiza ElPróximo antes de importarla.');
+          throw BackupImportException('La copia se creó con una versión más nueva de la app. Actualiza ElPróximo! antes de importarla.');
         }
       } finally {
         await check.close();
@@ -677,7 +677,7 @@ class AppDatabase {
       rethrow;
     } on DatabaseException {
       await candidate.delete();
-      throw BackupImportException('El archivo está dañado o no es una copia de seguridad de ElPróximo.');
+      throw BackupImportException('El archivo está dañado o no es una copia de seguridad de ElPróximo!.');
     }
 
     await close();
