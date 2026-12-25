@@ -313,7 +313,7 @@ class AppDatabase {
     // Preserve the client row whenever a historical appointment still references it.
     final hasHistory = await clientHasAppointments(id);
     if (hasHistory) {
-      await db.update('clientas', {'eliminada': 0, 'activa': 0, 'notificar_whatsapp': 0}, where: 'id = ?', whereArgs: [id]);
+      await db.update('clientas', {'eliminada': 2, 'activa': 0, 'notificar_whatsapp': 0, 'notificar_sms': 0}, where: 'id = ?', whereArgs: [id]);
     } else {
       await db.delete('clientas', where: 'id = ? AND eliminada = 1', whereArgs: [id]);
     }
@@ -408,7 +408,7 @@ class AppDatabase {
   }) async {
     final db = await database;
     final rows = await db.rawQuery('''
-      SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono,
+      SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono, c.eliminada AS clienta_eliminada,
         GROUP_CONCAT(cs.nombre_snapshot, ' · ') AS servicios_text
       FROM citas a
       JOIN clientas c ON c.id = a.clienta_id
