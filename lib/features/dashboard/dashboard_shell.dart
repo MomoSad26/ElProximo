@@ -534,12 +534,20 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
     for (var day = start; day.isBefore(end); day = day.add(const Duration(days: 1))) {
       final raw = (shifts[day.weekday.toString()] as List?)?.whereType<String>().toList() ?? const <String>[];
       final entries = <String>[];
+      final reservedMinutes = <int>{};
+      final dayAppointments = appointments.where((a) => a.status == AppointmentStatus.programada && DateUtils.isSameDay(a.dateTime, day)).toList();
+      for (final appointment in dayAppointments) {
+        final minute = appointment.dateTime.hour * 60 + appointment.dateTime.minute;
+        int? nearest; var distance = 61;
+        for (final value in raw) { final parts = value.split(':'); if (parts.length != 2) continue; final slotMinute = int.parse(parts[0]) * 60 + int.parse(parts[1]); final delta = (minute - slotMinute).abs(); if (delta < distance && delta <= 60) { nearest = slotMinute; distance = delta; } }
+        if (nearest != null) reservedMinutes.add(nearest);
+      }
       for (final value in raw) {
         final parts = value.split(':'); if (parts.length != 2) continue;
         final hour = int.tryParse(parts[0]); final minute = int.tryParse(parts[1]); if (hour == null || minute == null) continue;
         final slot = DateTime(day.year, day.month, day.day, hour, minute);
         if (!nextWeek && DateUtils.isSameDay(day, today) && slot.isBefore(today.add(const Duration(hours: 6)))) continue;
-        final reserved = appointments.any((a) => a.status == AppointmentStatus.programada && DateUtils.isSameDay(a.dateTime, day) && a.dateTime.difference(slot).inMinutes.abs() <= 60);
+        final reserved = reservedMinutes.contains(hour * 60 + minute);
         entries.add('${formatTime(slot)}${reserved ? ' - *Reservado*' : ''}');
       }
       if (entries.isNotEmpty) lines.add('○ ${days[day.weekday]}:\n${entries.join('\n')}');
