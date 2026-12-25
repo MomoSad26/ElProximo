@@ -192,11 +192,14 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     for (final appointment in appointments) {
       if (appointment.id == widget.initialId || appointment.status != AppointmentStatus.programada) continue;
       final minute = appointment.dateTime.hour * 60 + appointment.dateTime.minute;
+      int? nearest; var distance = 61;
       for (final item in raw) {
         final parts = item.split(':'); if (parts.length != 2) continue;
         final slot = int.parse(parts[0]) * 60 + int.parse(parts[1]);
-        if ((minute - slot).abs() <= 60) reserved.add(slot);
+        final delta = (minute - slot).abs();
+        if (delta < distance && delta <= 60) { nearest = slot; distance = delta; }
       }
+      if (nearest != null) reserved.add(nearest);
     }
     if (!mounted) return;
     setState(() {
@@ -478,9 +481,11 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
     if (_selectedShiftMinutes == null) {
       final minute = dateTime.hour * 60 + dateTime.minute;
       TimeOfDay? nearbyShift;
+      var nearestDistance = 61;
       for (final shift in _dayShifts) {
         final slotMinute = shift.hour * 60 + shift.minute;
-        if ((minute - slotMinute).abs() <= 60) { nearbyShift = shift; break; }
+        final distance = (minute - slotMinute).abs();
+        if (distance <= 60 && distance < nearestDistance) { nearbyShift = shift; nearestDistance = distance; }
       }
       final suggestedShift = nearbyShift;
       if (suggestedShift != null && _reservedShifts.contains(suggestedShift.hour * 60 + suggestedShift.minute)) {
