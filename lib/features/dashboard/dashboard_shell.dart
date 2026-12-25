@@ -522,8 +522,8 @@ class _DashboardShellState extends State<DashboardShell> implements ShellControl
 
   @override
   Future<void> prepareShiftAvailability({required bool nextWeek}) async {
-    final Map<String, dynamic> shifts;
-    try { shifts = jsonDecode(_settings['turnos_configurados'] ?? '{}') as Map<String, dynamic>; } catch (_) { shifts = {}; }
+    var shifts = <String, dynamic>{};
+    try { shifts = jsonDecode(_settings['turnos_configurados'] ?? '{}') as Map<String, dynamic>; } catch (_) {}
     final today = DateTime.now();
     final monday = DateTime(today.year, today.month, today.day).subtract(Duration(days: today.weekday - 1));
     final start = nextWeek ? monday.add(const Duration(days: 7)) : DateTime(today.year, today.month, today.day);
