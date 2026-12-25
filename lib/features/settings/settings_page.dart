@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -25,6 +27,8 @@ class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _currency;
   late int _selectedColor;
   late int _reminderMinutes;
+  final Map<int, List<String>> _shifts = {};
+  static const _weekdays = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo'};
   bool _saving = false;
   bool _backupBusy = false;
   static const _colors = <(String, int)>[
@@ -46,6 +50,10 @@ class _SettingsPageState extends State<SettingsPage> {
     _selectedColor = int.tryParse((widget.initialSettings['color_acento'] ?? '0xFF62DCEB').replaceFirst('0x', ''), radix: 16) ?? 0xFF62DCEB;
     final minutes = int.tryParse(widget.initialSettings['recordatorio_minutos'] ?? '') ?? 0;
     _reminderMinutes = ReminderService.leadOptions.containsKey(minutes) ? minutes : 0;
+    try {
+      final raw = jsonDecode(widget.initialSettings['turnos_configurados'] ?? '{}') as Map<String, dynamic>;
+      for (final entry in raw.entries) { _shifts[int.parse(entry.key)] = (entry.value as List).whereType<String>().toList()..sort(); }
+    } catch (_) {}
   }
 
   @override
@@ -71,6 +79,22 @@ class _SettingsPageState extends State<SettingsPage> {
       });
       await widget.onSaved();
     } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Future<void> _editShifts(int weekday) async {
+    final picked = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 10, minute: 0));
+    if (picked == null) return;
+    final value = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    final list = _shifts.putIfAbsent(weekday, () => []);
+    if (list.contains(value)) { _showMessage('Ese turno ya está configurado.'); return; }
+    list.add(value); list.sort();
+    await _persistShifts();
+  }
+
+  Future<void> _persistShifts() async {
+    await widget.db.saveSettings({'turnos_configurados': jsonEncode({for (final e in _shifts.entries) e.key.toString(): e.value})});
+    if (mounted) setState(() {});
+    await widget.onSaved();
   }
 
   Future<void> _changeReminder(int minutes) async {
@@ -183,6 +207,19 @@ class _SettingsPageState extends State<SettingsPage> {
       ]),
       const SizedBox(height: 12),
       _card([
+        const Text('Configuración de turnos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        const SizedBox(height: 6),
+        const Text('Agrega las horas fijas en que atiendes cada día. Los turnos se usan al crear citas y compartir disponibilidad.', style: TextStyle(color: AppColors.secondaryText)),
+        const SizedBox(height: 8),
+        for (final entry in _weekdays.entries) ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: (_shifts[entry.key]?.isEmpty ?? true) ? const Text('Sin turnos') : Wrap(spacing: 6, children: [for (final time in _shifts[entry.key]!) InputChip(label: Text(time), onDeleted: () { _shifts[entry.key]!.remove(time); _persistShifts(); })]),
+          trailing: IconButton(tooltip: 'Agregar turno', onPressed: () => _editShifts(entry.key), icon: const Icon(Icons.add_circle_outline)),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      _card([
         const Text('Recordatorios', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         const SizedBox(height: 8),
         const Text('Recibe una notificación en este teléfono antes de cada cita programada.', style: TextStyle(color: AppColors.secondaryText)),
@@ -219,7 +256,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _card([
         const Text('Sobre la app', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         const SizedBox(height: 8),
-        const Text('NailStudio v$appVersion · Datos guardados localmente en el dispositivo.'),
+        const Text('ElPróximo v$appVersion · Datos guardados localmente en el dispositivo.'),
         const SizedBox(height: 4),
         const Text('No se envían mensajes automáticamente. La app abre WhatsApp con el texto preparado para que tú lo revises y envíes.', style: TextStyle(color: AppColors.secondaryText)),
       ]),
