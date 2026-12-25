@@ -206,7 +206,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       const SizedBox(height: 6),
       Wrap(spacing: 8, runSpacing: 4, children: [for (final time in _dayShifts) (() {
         final minutes = time.hour * 60 + time.minute; final reserved = _reservedShifts.contains(minutes);
-        return ChoiceChip(label: Text('${time.format(context)}${reserved ? ' · Reservado' : ''}'), selected: !reserved && _selectedShiftMinutes == minutes,
+        return ChoiceChip(label: Text('${formatTimeParts(time.hour, time.minute)}${reserved ? ' · Reservado' : ''}'), selected: !reserved && _selectedShiftMinutes == minutes,
           onSelected: reserved ? null : (_) { setState(() { _selectedShiftMinutes = minutes; _selectedTime = time; }); });
       })()]),
       const SizedBox(height: 6),
@@ -478,7 +478,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       }
       if (suggestedShift != null) {
         if (!mounted) return;
-        final shiftLabel = suggestedShift.format(context);
+        final shiftLabel = formatTimeParts(suggestedShift.hour, suggestedShift.minute);
         final accepted = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
           content: Text('¿Desea guardar la cita para el turno de las $shiftLabel?'),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Aceptar'))],
