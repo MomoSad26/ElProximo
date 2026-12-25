@@ -69,7 +69,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   void didUpdateWidget(covariant AppointmentFormPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Returning from the catalog: pick up new or edited services without losing the form.
-    if (oldWidget.dataVersion != widget.dataVersion && !_loading) _reloadCatalog();
+    if (oldWidget.dataVersion != widget.dataVersion && !_loading) { _reloadCatalog(); _loadDayShifts(); }
   }
 
   void _onTotalChanged() {
