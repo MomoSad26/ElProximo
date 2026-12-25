@@ -34,6 +34,7 @@ abstract interface class ShellController {
   Future<void> prepareClientMessage(int clientId);
   Future<void> prepareClientSmsMessage(int clientId);
   Future<void> prepareCatalogMessage({bool openWhatsApp = false});
+  Future<void> prepareShiftAvailability({required bool nextWeek});
   Future<void> callPhone(String phone);
 
   /// Vuelve a leer ajustes y avisa a todas las pantallas de que los datos cambiaron.

@@ -25,6 +25,7 @@ class Appointment {
     required this.status,
     required this.clientName,
     this.clientPhone,
+    this.clientDeleted = false,
     this.note,
     this.closedAt,
     this.servicesText,
@@ -43,6 +44,7 @@ class Appointment {
       closedAt: closedAt == null ? null : DateTime.parse(closedAt),
       clientName: row['clienta_nombre'] as String? ?? 'Clienta',
       clientPhone: row['clienta_telefono'] as String?,
+      clientDeleted: (row['clienta_eliminada'] as int? ?? 0) == 2,
       servicesText: row['servicios_text'] as String?,
       services: services,
     );
@@ -57,6 +59,7 @@ class Appointment {
   final DateTime? closedAt;
   final String clientName;
   final String? clientPhone;
+  final bool clientDeleted;
   final String? servicesText;
   final List<AppointmentService> services;
 }

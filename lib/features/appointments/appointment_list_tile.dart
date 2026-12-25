@@ -63,7 +63,7 @@ class AppointmentListTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(appointment.clientName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(appointment.clientName, style: TextStyle(fontWeight: FontWeight.w700, color: appointment.clientDeleted ? AppColors.hintText : null)),
                   if (!compact)
                     Text(
                       '${appointment.servicesText ?? 'Sin servicios'} · ${currency(appointment.total)}',

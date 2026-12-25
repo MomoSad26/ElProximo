@@ -313,7 +313,7 @@ class AppDatabase {
     // Preserve the client row whenever a historical appointment still references it.
     final hasHistory = await clientHasAppointments(id);
     if (hasHistory) {
-      await db.update('clientas', {'eliminada': 0, 'activa': 0, 'notificar_whatsapp': 0}, where: 'id = ?', whereArgs: [id]);
+      await db.update('clientas', {'eliminada': 2, 'activa': 0, 'notificar_whatsapp': 0, 'notificar_sms': 0}, where: 'id = ?', whereArgs: [id]);
     } else {
       await db.delete('clientas', where: 'id = ? AND eliminada = 1', whereArgs: [id]);
     }
@@ -408,7 +408,7 @@ class AppDatabase {
   }) async {
     final db = await database;
     final rows = await db.rawQuery('''
-      SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono,
+      SELECT a.*, c.nombre AS clienta_nombre, c.telefono AS clienta_telefono, c.eliminada AS clienta_eliminada,
         GROUP_CONCAT(cs.nombre_snapshot, ' · ') AS servicios_text
       FROM citas a
       JOIN clientas c ON c.id = a.clienta_id
@@ -650,7 +650,7 @@ class AppDatabase {
   Future<void> importBackup(Uint8List bytes) async {
     const header = 'SQLite format 3';
     if (bytes.length < 100 || String.fromCharCodes(bytes.sublist(0, header.length)) != header) {
-      throw BackupImportException('El archivo elegido no es una copia de seguridad de NailStudio.');
+      throw BackupImportException('El archivo elegido no es una copia de seguridad de ElPróximo!.');
     }
     final directory = await getDatabasesPath();
     final candidatePath = p.join(directory, 'manigest_importacion.db');
@@ -663,11 +663,11 @@ class AppDatabase {
             .map((row) => row['name'] as String)
             .toSet();
         if (!tables.containsAll(_requiredTables)) {
-          throw BackupImportException('El archivo elegido no es una copia de seguridad de NailStudio.');
+          throw BackupImportException('El archivo elegido no es una copia de seguridad de ElPróximo!.');
         }
         final version = Sqflite.firstIntValue(await check.rawQuery('PRAGMA user_version')) ?? 0;
         if (version > schemaVersion) {
-          throw BackupImportException('La copia se creó con una versión más nueva de la app. Actualiza NailStudio antes de importarla.');
+          throw BackupImportException('La copia se creó con una versión más nueva de la app. Actualiza ElPróximo! antes de importarla.');
         }
       } finally {
         await check.close();
@@ -677,7 +677,7 @@ class AppDatabase {
       rethrow;
     } on DatabaseException {
       await candidate.delete();
-      throw BackupImportException('El archivo está dañado o no es una copia de seguridad de NailStudio.');
+      throw BackupImportException('El archivo está dañado o no es una copia de seguridad de ElPróximo!.');
     }
 
     await close();

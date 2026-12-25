@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/time_picker_12h.dart';
 import '../../data/app_database.dart';
+import '../../models/appointment_status.dart';
 import '../../models/client.dart';
 import '../../models/service.dart';
 import '../../utils/date_utils_es.dart';
@@ -51,6 +54,9 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   bool _saving = false;
   String _clientQuery = '';
   bool _clientSelectorOpen = false;
+  List<TimeOfDay> _dayShifts = [];
+  final Set<int> _reservedShifts = {};
+  int? _selectedShiftMinutes;
 
   @override
   void initState() {
@@ -63,7 +69,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   void didUpdateWidget(covariant AppointmentFormPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Returning from the catalog: pick up new or edited services without losing the form.
-    if (oldWidget.dataVersion != widget.dataVersion && !_loading) _reloadCatalog();
+    if (oldWidget.dataVersion != widget.dataVersion && !_loading) { _reloadCatalog(); _loadDayShifts(); }
   }
 
   void _onTotalChanged() {
@@ -171,6 +177,47 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       _loading = false;
     });
     if (!_manualTotal) _recalculateTotal();
+    await _loadDayShifts();
+  }
+
+  Future<void> _loadDayShifts() async {
+    final day = _selectedDate;
+    if (day == null) return;
+    final settings = await widget.db.getSettings();
+    List<String> raw = [];
+    try { raw = ((jsonDecode(settings['turnos_configurados'] ?? '{}') as Map<String, dynamic>)[day.weekday.toString()] as List?)?.whereType<String>().toList() ?? []; } catch (_) {}
+    final start = DateTime(day.year, day.month, day.day);
+    final appointments = await widget.db.getAppointmentsBetween(start, start.add(const Duration(days: 1)));
+    final reserved = <int>{};
+    for (final appointment in appointments) {
+      if (appointment.id == widget.initialId || appointment.status != AppointmentStatus.programada) continue;
+      final minute = appointment.dateTime.hour * 60 + appointment.dateTime.minute;
+      for (final item in raw) {
+        final parts = item.split(':'); if (parts.length != 2) continue;
+        final slot = int.parse(parts[0]) * 60 + int.parse(parts[1]);
+        if ((minute - slot).abs() <= 60) reserved.add(slot);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _dayShifts = raw.map((item) { final p = item.split(':'); return TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])); }).toList();
+      _reservedShifts..clear()..addAll(reserved);
+      if (_selectedShiftMinutes != null && reserved.contains(_selectedShiftMinutes)) _selectedShiftMinutes = null;
+    });
+  }
+
+  Widget _shiftChoices() {
+    if (_dayShifts.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Turnos configurados', style: TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 4, children: [for (final time in _dayShifts) (() {
+        final minutes = time.hour * 60 + time.minute; final reserved = _reservedShifts.contains(minutes);
+        return ChoiceChip(label: Text('${time.format(context)}${reserved ? ' · Reservado' : ''}'), selected: !reserved && _selectedShiftMinutes == minutes,
+          onSelected: reserved ? null : (_) { setState(() { _selectedShiftMinutes = minutes; _selectedTime = time; }); });
+      })()]),
+      const SizedBox(height: 6),
+    ]);
   }
 
   void _setTotal(double value) {
@@ -222,7 +269,8 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       helpText: 'Selecciona la fecha de la cita',
     );
     if (selected != null) {
-      setState(() => _selectedDate = DateTime(selected.year, selected.month, selected.day));
+      setState(() { _selectedDate = DateTime(selected.year, selected.month, selected.day); _selectedShiftMinutes = null; });
+      await _loadDayShifts();
     }
   }
 
@@ -419,13 +467,34 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('El precio total debe ser un número mayor o igual que cero.')));
       return;
     }
-    final dateTime = DateTime(
+    var dateTime = DateTime(
       _selectedDate!.year,
       _selectedDate!.month,
       _selectedDate!.day,
       _selectedTime!.hour,
       _selectedTime!.minute,
     );
+    if (!await _validateFutureDateTime(dateTime)) return;
+    if (_selectedShiftMinutes == null) {
+      final minute = dateTime.hour * 60 + dateTime.minute;
+      TimeOfDay? nearbyShift;
+      for (final shift in _dayShifts) {
+        final slotMinute = shift.hour * 60 + shift.minute;
+        if ((minute - slotMinute).abs() <= 60) { nearbyShift = shift; break; }
+      }
+      final suggestedShift = nearbyShift;
+      if (suggestedShift != null && _reservedShifts.contains(suggestedShift.hour * 60 + suggestedShift.minute)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ese turno ya está reservado. Elige otro turno o una hora fuera de su margen.')));
+        return;
+      }
+      if (suggestedShift != null) {
+        final accepted = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+          content: Text('¿Desea guardar la cita para el turno de las ${suggestedShift.format(context)}?'),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Aceptar'))],
+        ));
+        if (accepted == true) dateTime = DateTime(dateTime.year, dateTime.month, dateTime.day, suggestedShift.hour, suggestedShift.minute);
+      }
+    }
     if (!await _validateFutureDateTime(dateTime)) return;
 
     setState(() => _saving = true);
@@ -466,8 +535,9 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
           const SizedBox(height: 12),
           TwelveHourTimePickerField(
             value: _selectedTime ?? TimeOfDay.now(),
-            onChanged: (selected) => setState(() => _selectedTime = selected),
+            onChanged: (selected) => setState(() { _selectedTime = selected; _selectedShiftMinutes = null; }),
           ),
+          _shiftChoices(),
           const SizedBox(height: 18),
           const Text('Servicios *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           const SizedBox(height: 6),

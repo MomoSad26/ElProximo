@@ -107,7 +107,7 @@ class AppointmentDetailPage extends StatelessWidget {
                   children: [
                     Row(children: [
                       Expanded(child: Text(appointment.clientName,
-                        style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800))),
+                        style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: appointment.clientDeleted ? AppColors.hintText : null))),
                       StatusChip.appointment(appointment.status, accentColor: controller.accent),
                     ]),
                     const SizedBox(height: 14),

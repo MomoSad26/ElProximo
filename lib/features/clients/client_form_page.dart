@@ -38,6 +38,22 @@ class _ClientFormPageState extends State<ClientFormPage> {
     _load();
   }
 
+  Future<void> _pickPhoneContact() async {
+    try {
+      final contact = await const MethodChannel('elproximo/native').invokeMapMethod<String, dynamic>('contacts.pick');
+      if (contact == null) return;
+      final full = (contact['phone'] as String? ?? '').trim();
+      final name = (contact['name'] as String? ?? '').trim();
+      final normalized = full.replaceAll(' ', '');
+      final match = RegExp(r'^\+(593|1|53|34|52|57|58|54|55|56|51|44)(.*)$').firstMatch(normalized);
+      if (match != null) { _countryCode.text = '+${match.group(1)}'; _phone.text = match.group(2)!.replaceAll(RegExp(r'[^0-9]'), ''); }
+      else if (normalized.startsWith('00')) { final parsed = RegExp(r'^00(593|1|53|34|52|57|58|54|55|56|51|44)(.*)$').firstMatch(normalized); if (parsed != null) { _countryCode.text = '+${parsed.group(1)}'; _phone.text = parsed.group(2)!.replaceAll(RegExp(r'[^0-9]'), ''); } }
+      else { _countryCode.text = '+53'; _phone.text = normalized.replaceAll(RegExp(r'[^0-9]'), ''); }
+      if (name.isNotEmpty) _name.text = name;
+      setState(() { _phoneWasPresent = _phone.text.isNotEmpty; _notifyWhatsapp = _phoneWasPresent; _notifySms = _phoneWasPresent; });
+    } on PlatformException catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message ?? 'No se pudieron leer los contactos.'))); }
+  }
+
   Future<void> _load() async {
     final client = widget.clientId == null ? null : await widget.db.getClient(widget.clientId!);
     if (!mounted) return;
@@ -53,7 +69,7 @@ class _ClientFormPageState extends State<ClientFormPage> {
       // Compatibility fallback in case a database created by an earlier build lacks split fields.
       if (_phone.text.isEmpty && hasSavedPhone) {
         final full = client.phone!;
-        final match = RegExp(r'^(\+\d{1,4})\s*(.*)$').firstMatch(full);
+        final match = RegExp(r'^(\+593|\+1|\+53|\+34|\+52|\+57|\+58|\+54|\+55|\+56|\+51|\+44)\s*(.*)$').firstMatch(full);
         if (match != null) {
           _countryCode.text = match.group(1)!;
           _phone.text = match.group(2)!;
@@ -165,7 +181,7 @@ class _ClientFormPageState extends State<ClientFormPage> {
                   : null,
             )),
             const SizedBox(width: 8),
-            Expanded(child: TextFormField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(hintText: 'Número de teléfono'), onChanged: (value) => setState(() {
+            Expanded(child: TextFormField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: 'Número de teléfono', suffixIcon: IconButton(tooltip: 'Elegir de contactos', icon: const Icon(Icons.person_search_outlined), onPressed: _pickPhoneContact)), onChanged: (value) => setState(() {
               final hasPhone = value.trim().isNotEmpty;
               if (!hasPhone) {
                 _notifyWhatsapp = false;

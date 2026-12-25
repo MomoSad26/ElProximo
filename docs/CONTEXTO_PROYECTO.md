@@ -6,17 +6,17 @@ Este documento reúne el contexto funcional y técnico del repositorio para que 
 
 ## Qué es ElProximo
 
-ElProximo es el repositorio de una aplicación móvil Android llamada **NailStudio**, orientada a la gestión diaria de un negocio pequeño de uñas o manicura. La aplicación está escrita en Flutter y Dart, presenta la interfaz en español y funciona principalmente sin conexión. Está pensada para una sola dueña o encargada, sin inicio de sesión, cuentas, backend ni sincronización en la nube.
+ElProximo es el repositorio de una aplicación móvil Android llamada **ElPróximo!**, orientada a la gestión diaria de un negocio pequeño de uñas o manicura. La aplicación está escrita en Flutter y Dart, presenta la interfaz en español y funciona principalmente sin conexión. Está pensada para una sola dueña o encargada, sin inicio de sesión, cuentas, backend ni sincronización en la nube.
 
 Su objetivo es reunir en el teléfono la información práctica del negocio: clientas, servicios del catálogo, citas, agenda, estado de cada cita, ingresos calculados a partir de citas terminadas, mensajes preparados para WhatsApp o SMS, recordatorios locales y copias de seguridad de los datos.
 
-El nombre del repositorio es ElProximo, mientras que el producto y el paquete se identifican en el código como NailStudio / `manigest`. El ID de Android configurado es `com.example.manigest`; cambiarlo puede hacer que Android considere la aplicación como otra app y que la instalación existente no se actualice sobre los datos anteriores.
+El nombre del repositorio es ElProximo, mientras que el producto y el paquete se identifican en el código como ElPróximo! / `manigest`. El ID de Android configurado es `com.example.manigest`; cambiarlo puede hacer que Android considere la aplicación como otra app y que la instalación existente no se actualice sobre los datos anteriores.
 
 ## Alcance y límites
 
 - La gestión principal y persistencia de datos ocurren localmente en SQLite, dentro del dispositivo.
 - No hay servicio remoto ni sincronización multi-dispositivo.
-- Abrir WhatsApp o SMS prepara un texto y deriva al usuario a la aplicación del sistema. La dueña revisa y confirma el envío; NailStudio no puede confirmar envío, entrega o lectura.
+- Abrir WhatsApp o SMS prepara un texto y deriva al usuario a la aplicación del sistema. La dueña revisa y confirma el envío; ElPróximo! no puede confirmar envío, entrega o lectura.
 - Las notificaciones de recordatorio son locales y se implementan para Android. El sistema operativo puede retrasarlas.
 - Las copias de seguridad exportan el archivo de base de datos; deben guardarse fuera del teléfono para proteger los datos ante pérdida o desinstalación.
 - La documentación funcional original describe ideas de distintas etapas. Para el estado vigente, contrastar siempre con `lib/` y `docs/DECISIONES_TECNICAS.md`.
@@ -155,3 +155,4 @@ El workflow de GitHub Actions analiza, prueba y compila. La publicación de APK 
 - [Especificación funcional](ESPECIFICACION_FUNCIONAL_V1_0.md): requisitos y diseño inicial.
 - [Pruebas manuales](PRUEBAS_MANUALES.md): recorrido manual de regresión.
 - [CHANGELOG](../CHANGELOG.md): cambios por versión.
+\n\n## Actualizaciones funcionales integradas\n\n- **Turnos fijos**: se configuran por día de la semana en Ajustes. Al agendar se puede elegir un turno libre o introducir la hora manualmente. Una cita manual a 60 minutos o menos de un turno ofrece convertirla a la hora exacta del turno; si se conserva la hora manual, el turno queda ocupado. Solo citas en estado Programada ocupan turnos.\n- **Disponibilidad compartida**: Agenda permite preparar un texto editable en la vista previa habitual y abrir WhatsApp para elegir destinatario. La semana actual comienza hoy y llega hasta el domingo; los turnos de hoy se publican solo si faltan al menos seis horas. La próxima semana comprende lunes a domingo. Los turnos ocupados se marcan como `*Reservado*` para el formato de negrita de WhatsApp.\n- **Contactos**: se puede importar masivamente contactos con teléfono, omitiendo los números ya registrados; también se puede elegir un contacto al crear una clienta. Ocho dígitos sin prefijo se interpretan como número cubano (+53).\n- **Políticas**: el Catálogo guarda localmente un texto editable y lo comparte con el menú nativo de Android.\n- **Clientas eliminadas**: dejan de aparecer en la lista; sus citas y nombre histórico se conservan y el nombre aparece en gris.\n

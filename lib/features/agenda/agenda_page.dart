@@ -41,6 +41,11 @@ class _AgendaPageState extends State<AgendaPage> {
         final monthTitle = DateFormat('MMMM y', 'es').format(month);
         return ListView(children: [
           const SectionHeader('Agenda', subtitle: 'Consulta las citas por día'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () => widget.controller.prepareShiftAvailability(nextWeek: false), icon: const Icon(Icons.share_outlined), label: const Text('Compartir turnos · Esta semana')),
+            OutlinedButton.icon(onPressed: () => widget.controller.prepareShiftAvailability(nextWeek: true), icon: const Icon(Icons.share_outlined), label: const Text('Próxima semana')),
+          ]),
+          const SizedBox(height: 10),
           BodyCard(child: Column(children: [
             Row(children: [
               IconButton(tooltip: 'Mes anterior', onPressed: () => setState(() => _month = DateTime(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left_rounded)),

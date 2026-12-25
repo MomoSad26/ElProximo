@@ -53,7 +53,7 @@ class ManiGestApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'NailStudio',
+      title: 'ElPróximo!',
       debugShowCheckedModeBanner: false,
       locale: const Locale('es'),
       supportedLocales: const [Locale('es')],
