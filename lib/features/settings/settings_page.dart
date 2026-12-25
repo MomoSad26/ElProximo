@@ -101,7 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (minutes > 0) {
       final granted = await ReminderService.instance.requestPermission();
       if (!granted) {
-        _showMessage('Android no permite mostrar notificaciones. Actívalas para ElPróximo en los ajustes del teléfono.');
+        _showMessage('Android no permite mostrar notificaciones. Actívalas para ElPróximo! en los ajustes del teléfono.');
       }
     }
     setState(() => _reminderMinutes = minutes);
@@ -116,7 +116,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final now = DateTime.now();
       final saved = await FilePicker.saveFile(
         dialogTitle: 'Guardar copia de seguridad',
-        fileName: 'ElPróximo_copia_${dateKey(now)}.db',
+        fileName: 'ElPróximo!_copia_${dateKey(now)}.db',
         bytes: bytes,
       );
       if (saved == null) return;
@@ -146,7 +146,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (confirmed != true) return;
     setState(() => _backupBusy = true);
     try {
-      final file = await FilePicker.pickFile(dialogTitle: 'Elige la copia de ElPróximo (.db)');
+      final file = await FilePicker.pickFile(dialogTitle: 'Elige la copia de ElPróximo! (.db)');
       if (file == null) return;
       await widget.db.importBackup(await file.readAsBytes());
       await widget.onDataReplaced();
@@ -256,7 +256,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _card([
         const Text('Sobre la app', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         const SizedBox(height: 8),
-        const Text('ElPróximo v$appVersion · Datos guardados localmente en el dispositivo.'),
+        const Text('ElPróximo! v$appVersion · Datos guardados localmente en el dispositivo.'),
         const SizedBox(height: 4),
         const Text('No se envían mensajes automáticamente. La app abre WhatsApp con el texto preparado para que tú lo revises y envíes.', style: TextStyle(color: AppColors.secondaryText)),
       ]),
