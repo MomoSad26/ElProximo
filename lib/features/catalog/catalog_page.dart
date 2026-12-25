@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/widgets/data_loader.dart';
 import '../../core/widgets/panel_widgets.dart';
@@ -22,6 +23,28 @@ class CatalogPage extends StatelessWidget {
 
   /// Abierto desde el formulario de cita: muestra su propio Volver para regresar a él.
   final bool fromAppointmentForm;
+
+  Future<void> _openPolicies(BuildContext context) async {
+    final settings = await db.getSettings();
+    final editor = TextEditingController(text: settings['politica_negocio'] ?? '');
+    if (!context.mounted) { editor.dispose(); return; }
+    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Políticas del negocio'),
+      content: SizedBox(width: 500, child: TextField(controller: editor, minLines: 8, maxLines: 14, textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(hintText: 'Escribe aquí las políticas de tu negocio', alignLabelWithHint: true, border: OutlineInputBorder()))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cerrar')),
+        OutlinedButton.icon(onPressed: () async {
+          if (editor.text.trim().isEmpty) return;
+          await db.saveSettings({'politica_negocio': editor.text.trim()});
+          try { await const MethodChannel('elproximo/native').invokeMethod<bool>('shareText', {'text': editor.text.trim()}); }
+          catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo abrir el menú para compartir.'))); }
+        }, icon: const Icon(Icons.share_outlined), label: const Text('Compartir')),
+        FilledButton(onPressed: () async { await db.saveSettings({'politica_negocio': editor.text.trim()}); if (context.mounted) Navigator.pop(dialogContext); }, child: const Text('Guardar')),
+      ],
+    ));
+    editor.dispose();
+  }
 
   Widget _serviceList(List<Service> list, {required bool inactiveList}) {
     final accent = controller.accent;
@@ -61,6 +84,7 @@ class CatalogPage extends StatelessWidget {
         final inactive = services.where((service) => !service.active).toList();
         final catalogActions = Wrap(spacing: 6, children: [
           IconButton(tooltip: 'Compartir catálogo por WhatsApp', onPressed: controller.prepareCatalogMessage, icon: const Icon(Icons.share_rounded)),
+          OutlinedButton.icon(onPressed: () => _openPolicies(context), icon: const Icon(Icons.policy_outlined), label: const Text('Políticas del negocio')),
           primaryButton('Agregar', controller.openServiceForm),
         ]);
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
