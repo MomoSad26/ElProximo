@@ -83,9 +83,11 @@ void main() {
 
     await db.hideClient(clientId);
     await db.finalizeClientDelete(clientId);
-    final preservedClient = await db.getClient(clientId);
-    expect(preservedClient, isNotNull);
-    expect(preservedClient?.active, isFalse);
+    final removedClient = await db.getClient(clientId);
+    expect(removedClient, isNull);
+    final preservedAppointment = await db.getAppointment(appointmentId);
+    expect(preservedAppointment?.clientName, 'Ana Pérez');
+    expect(preservedAppointment?.clientDeleted, isTrue);
 
     await db.close();
     final restoredAppointment = await db.getAppointment(appointmentId);
