@@ -104,4 +104,23 @@ void main() {
 
     await unmountApp(tester);
   });
+
+  testWidgets('Agregar cita: los turnos configurados se muestran en 12 h', (tester) async {
+    await tester.runAsync(() async {
+      final weekday = DateTime.now().weekday;
+      await db.saveSettings({'turnos_configurados': '{"$weekday":["23:00"]}'});
+      await db.saveService(nombre: 'Gel', precio: 20);
+    });
+    await startApp(tester);
+
+    await openSection(tester, 'Citas', find.text('Agregar cita'));
+    await tester.tap(find.text('Agregar cita').first);
+    await pumpUntilFound(tester, find.text('Turnos configurados'));
+
+    expect(find.text('11:00 PM'), findsOneWidget);
+    expect(find.text('23:00'), findsNothing);
+
+    await unmountApp(tester);
+  });
 }
+
