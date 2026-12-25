@@ -101,7 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (minutes > 0) {
       final granted = await ReminderService.instance.requestPermission();
       if (!granted) {
-        _showMessage('Android no permite mostrar notificaciones. Actívalas para NailStudio en los ajustes del teléfono.');
+        _showMessage('Android no permite mostrar notificaciones. Actívalas para ElPróximo en los ajustes del teléfono.');
       }
     }
     setState(() => _reminderMinutes = minutes);
@@ -116,7 +116,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final now = DateTime.now();
       final saved = await FilePicker.saveFile(
         dialogTitle: 'Guardar copia de seguridad',
-        fileName: 'NailStudio_copia_${dateKey(now)}.db',
+        fileName: 'ElPróximo_copia_${dateKey(now)}.db',
         bytes: bytes,
       );
       if (saved == null) return;
@@ -146,7 +146,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (confirmed != true) return;
     setState(() => _backupBusy = true);
     try {
-      final file = await FilePicker.pickFile(dialogTitle: 'Elige la copia de NailStudio (.db)');
+      final file = await FilePicker.pickFile(dialogTitle: 'Elige la copia de ElPróximo (.db)');
       if (file == null) return;
       await widget.db.importBackup(await file.readAsBytes());
       await widget.onDataReplaced();
