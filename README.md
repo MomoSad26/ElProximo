@@ -1,17 +1,17 @@
-# NailStudio — Gestión de negocio de uñas
+# ElPróximo! — Gestión de negocio de uñas
 
 Aplicación Android hecha con Flutter, en español y sin conexión, para gestionar clientas, citas, servicios, agenda, ingresos y mensajes de WhatsApp preparados. Todos los datos se guardan en el teléfono (SQLite).
 
-Descarga directa del último APK: https://github.com/MomoSad26/Nails/releases/latest/download/NailStudio.apk
+Descarga directa del último APK: https://github.com/MomoSad26/Nails/releases/latest/download/ElPróximo!.apk
 
 ## Qué incluye
 
 - Navegación inferior fija con seis secciones: Inicio, Agenda, Citas, Clientes, Catálogo y Ajustes. Los subflujos se apilan y **Volver** coincide con el botón Atrás de Android.
 - **Inicio**: citas de hoy, accesos rápidos, resumen semanal e ingresos (Hoy / Semanal / Mensual) de las citas terminadas según su fecha de cierre.
 - **Citas**: Programadas, Pendientes por cerrar e Historial paginado. Las citas vencidas pasan solas a Pendiente de cerrar. Al guardar una cita a menos de una hora de otra, la app avisa.
-- **Agenda** mensual con el número de citas por día.
-- **Clientes**: ficha editable, código de país (+53 por defecto) y últimas diez citas. Una clienta con historial se **archiva** en lugar de borrarse.
-- **Catálogo**: servicios activos/inactivos, borrado definitivo solo cuando no hay citas asociadas y conservación de snapshots históricos; el total de cada cita es editable.
+- **Agenda** mensual con el número de citas por día y opciones para compartir los turnos de esta semana o la próxima.
+- **Clientes**: ficha editable, selector e importación masiva de contactos del teléfono, código de país (+53 por defecto) y últimas diez citas. Una clienta con historial se **archiva** en lugar de borrarse.
+- **Catálogo**: servicios activos/inactivos, políticas del negocio editables y compartibles, conservación de snapshots históricos; el total de cada cita es editable.
 - **Notificaciones**: preferencias separadas para WhatsApp y SMS; ambos canales abren su aplicación nativa con el texto preparado y editable. La dueña confirma el envío.
 - **Recordatorios**: notificación en el teléfono antes de cada cita (Ajustes → Recordatorios).
 - **Copia de seguridad**: Ajustes → *Guardar copia* / *Restaurar copia*.
@@ -64,9 +64,9 @@ Las decisiones de diseño y sus límites están en [`docs/DECISIONES_TECNICAS.md
 
 1. Sube `version:` en `pubspec.yaml` **y** `appVersion` en `lib/app_version.dart` (un test falla si no coinciden).
 2. Añade la entrada en `CHANGELOG.md`.
-3. Haz merge a `main`. El workflow **Compilar APK Android** analiza, prueba, compila un APK firmado y publica la Release `v<versión>-<número de ejecución>` con `NailStudio.apk`.
+3. Haz merge a `main`. El workflow **Compilar APK Android** analiza, prueba, compila un APK firmado y publica la Release `v<versión>-<número de ejecución>` con `ElPróximo!.apk`.
 
-El workflow también se puede lanzar a mano desde la pestaña **Actions** sobre cualquier rama; fuera de `main` compila y sube el artefacto **NailStudio-APK**, pero no crea Release.
+El workflow también se puede lanzar a mano desde la pestaña **Actions** sobre cualquier rama; fuera de `main` compila y sube el artefacto **ElPróximo!-APK**, pero no crea Release.
 
 ### Firma del APK
 
