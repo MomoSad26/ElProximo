@@ -480,14 +480,19 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
       TimeOfDay? nearbyShift;
       for (final shift in _dayShifts) {
         final slotMinute = shift.hour * 60 + shift.minute;
-        if ((minute - slotMinute).abs() <= 60 && !_reservedShifts.contains(slotMinute)) { nearbyShift = shift; break; }
+        if ((minute - slotMinute).abs() <= 60) { nearbyShift = shift; break; }
       }
-      if (nearbyShift != null) {
+      final suggestedShift = nearbyShift;
+      if (suggestedShift != null && _reservedShifts.contains(suggestedShift.hour * 60 + suggestedShift.minute)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ese turno ya está reservado. Elige otro turno o una hora fuera de su margen.')));
+        return;
+      }
+      if (suggestedShift != null) {
         final accepted = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-          content: Text('¿Desea guardar la cita para el turno de las ${nearbyShift!.format(context)}?'),
+          content: Text('¿Desea guardar la cita para el turno de las ${suggestedShift.format(context)}?'),
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Aceptar'))],
         ));
-        if (accepted == true) dateTime = DateTime(dateTime.year, dateTime.month, dateTime.day, nearbyShift.hour, nearbyShift.minute);
+        if (accepted == true) dateTime = DateTime(dateTime.year, dateTime.month, dateTime.day, suggestedShift.hour, suggestedShift.minute);
       }
     }
     if (!await _validateFutureDateTime(dateTime)) return;
