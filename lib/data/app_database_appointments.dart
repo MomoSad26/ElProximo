@@ -1,4 +1,10 @@
 part of 'app_database.dart';
+
+mixin _Appointments {
+  Future<Database> get database;
+  Future<void> finalizeClientDelete(int id);
+  Future<void> finalizeServiceDelete(int id);
+
   // Citas: lectura
 
   static final _openStatuses = AppointmentStatus.values.where((status) => status.isOpen).toList();
@@ -241,3 +247,4 @@ part of 'app_database.dart';
     final db = await database;
     await db.delete('citas', where: 'id = ? AND oculto = 1', whereArgs: [id]);
   }
+}

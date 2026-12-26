@@ -1,4 +1,8 @@
 part of 'app_database.dart';
+
+mixin _Services {
+  Future<Database> get database;
+
   // Catálogo
 
   Future<List<Service>> getServices({bool activeOnly = false}) async {
@@ -69,3 +73,4 @@ part of 'app_database.dart';
     }
     await db.delete('servicios', where: 'id = ? AND eliminado = 1', whereArgs: [id]);
   }
+}

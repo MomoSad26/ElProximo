@@ -1,4 +1,8 @@
 part of 'app_database.dart';
+
+mixin _Settings {
+  Future<Database> get database;
+
   // Configuración
 
   Future<Map<String, String>> getSettings() async {
@@ -16,3 +20,4 @@ part of 'app_database.dart';
     }
     await batch.commit(noResult: true);
   }
+}

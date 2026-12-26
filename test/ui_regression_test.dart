@@ -115,7 +115,7 @@ void main() {
 
     await openSection(tester, 'Citas', find.text('Agregar cita'));
     await tester.tap(find.text('Agregar cita').first);
-    await pumpUntilFound(tester, find.text('Turnos configurados'));
+    await pumpUntilFound(tester, find.text('Turnos disponibles'));
 
     expect(find.text('11:00 PM'), findsOneWidget);
     expect(find.text('23:00'), findsNothing);

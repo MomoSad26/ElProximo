@@ -1,4 +1,8 @@
 part of 'app_database.dart';
+
+mixin _Clients {
+  Future<Database> get database;
+
   // Clientas
 
   Future<List<Client>> getClients({bool includeInactive = true}) async {
@@ -115,3 +119,4 @@ part of 'app_database.dart';
           where: 'clienta_id = ? AND oculto = 0 AND estado = ?', whereArgs: [id, AppointmentStatus.programada.dbValue]);
     });
   }
+}
