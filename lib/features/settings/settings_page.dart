@@ -92,7 +92,8 @@ class _SettingsPageState extends State<SettingsPage> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: Text('Nuevo turno · ${_weekdays[weekday]}'),
           content: SizedBox(
-            width: 320,
+            width: 260,
+            height: 150,
             child: TwelveHourTimePickerField(
               value: draft,
               onChanged: (value) => setDialogState(() => draft = value),

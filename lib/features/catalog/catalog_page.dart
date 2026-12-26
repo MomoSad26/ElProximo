@@ -84,7 +84,7 @@ class CatalogPage extends StatelessWidget {
         final inactive = services.where((service) => !service.active).toList();
         final catalogActions = Wrap(spacing: 6, children: [
           IconButton(tooltip: 'Compartir catálogo por WhatsApp', onPressed: controller.prepareCatalogMessage, icon: const Icon(Icons.share_rounded)),
-          OutlinedButton.icon(onPressed: () => _openPolicies(context), icon: const Icon(Icons.policy_outlined), label: const Text('Políticas del negocio')),
+          Padding(padding: const EdgeInsets.only(left: 12), child: OutlinedButton.icon(onPressed: () => _openPolicies(context), icon: const Icon(Icons.policy_outlined), label: const Text('Políticas del negocio'))),
           primaryButton('Agregar', controller.openServiceForm),
         ]);
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

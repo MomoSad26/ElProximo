@@ -202,7 +202,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
   Widget _shiftChoices() {
     if (_dayShifts.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Turnos configurados', style: TextStyle(fontWeight: FontWeight.w700)),
+      const Text('Turnos disponibles', style: TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       Wrap(spacing: 8, runSpacing: 4, children: [for (final time in _dayShifts) (() {
         final minutes = time.hour * 60 + time.minute; final reserved = _reservedShifts.contains(minutes);

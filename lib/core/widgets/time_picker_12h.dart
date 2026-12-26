@@ -37,7 +37,7 @@ class TwelveHourTimePickerField extends StatelessWidget {
         title: const Text('Selecciona la hora'),
         content: SizedBox(
           width: 240,
-          height: 320,
+          height: 220,
           child: ListView.builder(
             itemCount: 12,
             itemBuilder: (context, index) {
@@ -72,7 +72,7 @@ class TwelveHourTimePickerField extends StatelessWidget {
         title: const Text('Selecciona los minutos'),
         content: SizedBox(
           width: 240,
-          height: 320,
+          height: 220,
           child: ListView.builder(
             itemCount: 60,
             itemBuilder: (context, minute) {
