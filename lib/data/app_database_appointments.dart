@@ -1,4 +1,4 @@
-part of "app_database.dart";
+part of 'app_database.dart';
   // Citas: lectura
 
   static final _openStatuses = AppointmentStatus.values.where((status) => status.isOpen).toList();

@@ -1,4 +1,4 @@
-part of "app_database.dart";
+part of 'app_database.dart';
   // Clientas
 
   Future<List<Client>> getClients({bool includeInactive = true}) async {

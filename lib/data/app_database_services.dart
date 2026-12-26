@@ -1,4 +1,4 @@
-part of "app_database.dart";
+part of 'app_database.dart';
   // Catálogo
 
   Future<List<Service>> getServices({bool activeOnly = false}) async {

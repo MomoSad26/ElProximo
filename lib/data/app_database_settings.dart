@@ -1,4 +1,4 @@
-part of "app_database.dart";
+part of 'app_database.dart';
   // Configuración
 
   Future<Map<String, String>> getSettings() async {
