@@ -72,7 +72,14 @@ void main() {
     expect(find.text('Selecciona los minutos'), findsOneWidget);
 
     final minuteOption = find.byKey(const ValueKey('minuteOption-05'));
-    await tester.ensureVisible(minuteOption);
+    await tester.scrollUntilVisible(
+      minuteOption,
+      100,
+      scrollable: find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(minuteOption);
     await tester.pumpAndSettle();
     expect(current.hour, 14);
