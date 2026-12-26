@@ -82,7 +82,7 @@ La aplicación usa una arquitectura por funcionalidades y responsabilidades:
 | `lib/main.dart` | Arranque, tema y composición de la aplicación. |
 | `lib/app_version.dart` | Versión visible utilizada por la app; debe mantenerse alineada con `pubspec.yaml`. |
 | `lib/core/theme/` | Colores compartidos. |
-| `lib/core/widgets/` | Componentes comunes de carga y presentación. |
+| `lib/core/widgets/` | Componentes comunes de carga, presentación y selector de hora de 12 h (`time_picker_12h.dart`). |
 | `lib/data/app_database.dart` | SQLite: creación y evolución del esquema, operaciones, consultas, integridad y respaldo/restauración. |
 | `lib/models/` | Modelos de clienta, servicio, cita y estado de cita. |
 | `lib/services/whatsapp_service.dart` | Construcción y apertura de enlaces WhatsApp, SMS y teléfono. |
@@ -140,6 +140,12 @@ flutter run
 También se puede generar un APK de depuración con `flutter build apk --debug`. Las pruebas automatizadas usan SQLite de escritorio mediante FFI para probar persistencia sin requerir un teléfono.
 
 El workflow de GitHub Actions es manual (se lanza desde la pestaña Actions): analiza, prueba, compila y, en `main`, publica una Release con `ElProximo.apk`. El enlace fijo es https://github.com/MomoSad26/ElProximo/releases/latest/download/ElProximo.apk. La publicación de APK firmado depende de los secretos de firma configurados en GitHub. Si se usa una clave distinta entre versiones, Android no instalará el APK como actualización de la app existente; antes de desinstalar, exportar una copia de la base.
+
+### Última validación verificada
+
+El 26 de diciembre de 2026, el workflow manual **#95** se ejecutó correctamente en `main` sobre el commit `cdd303c`: pasaron `flutter analyze` y `flutter test`, y se compiló el APK firmado. La Release publicada es `v1.5.1-95`, con el archivo `ElProximo.apk`.
+
+La prueba del selector de minutos usa `scrollUntilVisible` para llegar a opciones fuera de la ventana del diálogo; el `ListView.builder` no construye las opciones que siguen fuera de pantalla.
 
 ## Guía rápida para futuras tareas
 
